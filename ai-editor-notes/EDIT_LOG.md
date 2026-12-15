@@ -1,0 +1,87 @@
+# AI Edit Log & Multi-Thread Handoff (`llm-fundamentals`)
+
+> **Tracked in Git** so multiple AI threads (and both work & personal machines) share the exact same handoff context.
+
+---
+
+## Handoff Protocol for Any AI Thread
+
+Before editing any lab in this repository:
+1. Read `LAB_STYLE_GUIDE.md` in the repo root — it is the single source of truth for notebook structure, authorship labels, LaTeX, and pre-publish gates.
+2. Check the **Locked User Preferences** and **Lab Status Tracker** below so you don't re-ask already-decided questions or redo completed work.
+3. After finishing an edit, **append an entry to the Edit History** and **update the Lab Status Tracker**.
+
+---
+
+## Locked User Preferences
+
+- **Goal:** Showcase learning labs (`.ipynb`) alongside HTML notes on a personal portfolio website.
+- **Authorship Transparency (Strictly Required):**
+  - Keep the top-of-notebook **Authorship & Learning Workflow** callout identical across labs.
+  - Never mix hand-coded core implementations and AI-generated tests in the same cell — always split them.
+  - Preserve the user's exact hand-coded logic. Replace leftover `# TODO:` prompts with clean numbered comments (`# 1.`, `# 2.`, ...) matching Labs 1 & 2.
+  - Standard labels:
+    - `✍️ Hand-Coded — My Implementation`
+    - `🧪 AI-Generated — Self-Check Tests`
+    - `📊 AI-Assisted — Visualization`
+    - `🔬 AI-Assisted — Deep Dive / Study Notes`
+- **Visual & Asset Strategy:**
+  - **Conceptual diagrams:** External `.webp` files in `labs/assets/lab<N>/` matching the shared light-mode infographic aesthetic (`#F8F9FA` background, crisp flat vector cards, Blue `#2563EB` / Green `#16A34A` / Teal `#0D9488` / Amber `#D97706` / Purple `#7C3AED` / Coral `#DC2626` accents, and a bottom `Key Idea:` callout banner).
+  - **Plots:** Executable Matplotlib code cells stored as standard notebook cell outputs using the shared light-mode `plt.rcParams` theme (copied from Lab 1 / Lab 2). Avoid giant inline base64 PNGs inside markdown cells.
+  - **Visual QA:** Always visually inspect every generated diagram and every rendered Matplotlib PNG before finishing (check for legend overlaps, clipped callouts, and literal backticks in Matplotlib titles).
+- **Local Execution Environment:**
+  - Python 3.11 with `numpy`, `matplotlib`, `torch` (CPU), `pillow`, `ipykernel`, `jupyter_client`.
+  - Both NumPy and PyTorch labs can be executed top-to-bottom locally with sequential execution counts (`1, 2, 3, ...`) and zero unintended `stderr` warnings.
+
+---
+
+## Lab Status Tracker
+
+| Lab | Notebook File | Diagram Assets (`labs/assets/`) | Status | Git State |
+| :--- | :--- | :--- | :--- | :--- |
+| Style Guide | `LAB_STYLE_GUIDE.md` | — | Complete | Committed & pushed (`b88af40`) |
+| Lab 1 | `labs/Lab1_Causal_Attention.ipynb` | `lab1/causal_attention_pipeline.webp`, `lab1/qkt_matmul.webp` | Polished, executed (cells 1–6), visually verified | Committed & pushed (`b88af40`) |
+| Lab 2 | `labs/Lab2_RMSNorm_SwiGLU.ipynb` | `lab2/rmsnorm_swiglu_architecture.webp` | Polished, executed (cells 1–5), visually verified | Committed (ready to push) |
+| Repo Hygiene | `.gitignore`, `ai-editor-notes/EDIT_LOG.md` | — | Created (tracks handoff log, ignores local Python/Jupyter clutter) | Committed (ready to push) |
+
+---
+
+## Chronological Edit History
+
+### 2026-12-15 — Session 1 (Labs 1 & 2 Setup + Style Guide)
+
+1. **Created `LAB_STYLE_GUIDE.md` (committed `b88af40`)**
+   - Established the 7-section lab anatomy, authorship transparency labels, external `.webp` diagram convention, shared light-mode Matplotlib theme, and pre-publish quality checklist.
+
+2. **Formatted & Verified `labs/Lab1_Causal_Attention.ipynb` (committed `b88af40`)**
+   - Split hand-coded `causal_attention()` from AI-generated self-check assertions; removed empty trailing cell; guarded optional PyTorch check and handled intentional `k=0` `NaN` warning with `np.errstate`.
+   - Extracted inline base64 diagram to `labs/assets/lab1/qkt_matmul.webp` and generated matching `labs/assets/lab1/causal_attention_pipeline.webp`.
+   - Added 4 executed Matplotlib plots:
+     1. `5.1`: Dot-product spread vs. theoretical $\sqrt{d_k}$ + softmax saturation at $d_k=256$.
+     2. `5.2`: Exponential curve $y=e^x$ (why $-\infty \to 0$ vs. $e^0=1$, safe-softmax domain) + concrete row-$t_1$ leak comparison (`0` leaks 72% weight vs. $-\infty$ = 0.00).
+     3. `5.3`: 3-step Causal Attention heatmap (Scaled Scores $\to$ Mask $\to$ Weights).
+     4. `6`: `np.triu(M, k)` diagonal offset grid (`k = -1, 0, 1, 2`).
+
+3. **Installed CPU PyTorch Locally & Formatted `labs/Lab2_RMSNorm_SwiGLU.ipynb`**
+   - Installed `torch 2.15.0+cpu` in local Python 3.11 for end-to-end execution of PyTorch labs.
+   - Rebuilt `labs/Lab2_RMSNorm_SwiGLU.ipynb` (13 cells; shrank from 1.34 MB to ~445 KB by removing inline base64 PNGs).
+   - Preserved user's hand-coded `rmsnorm`, `SwiGLU`, and `PreNormMLPBlock` logic verbatim; replaced `# TODO:` lines with numbered comments (`# 1.`, `# 2.`, `# 3.`); separated AI-generated self-checks (`Lab 2 passed!`).
+   - Generated `labs/assets/lab2/rmsnorm_swiglu_architecture.webp` (Pre-Norm `RMSNorm` + `SwiGLU` vs. Classic 2-Layer MLP).
+   - Added 3 executed Matplotlib plots + live PyTorch verifications:
+     1. `5.1`: Reproducible `SiLU(z)` + `SiLU'(z)` vs. `ReLU` (replaced static `silu.png`).
+     2. `5.2`: Reproducible $y = \sqrt{u}$ vs. $\sqrt{u+\epsilon}$ vertical-cliff curve + exploding derivative $\frac{1}{2\sqrt{u}}$ (replaced clipped static image) + live PyTorch `.backward()` proof on `torch.zeros(4)` (`nan` vs. `316.23`).
+     3. `5.3`: 3-panel **Before & After `RMSNorm` + 24-Layer Pre-Norm vs. Post-Norm vs. No-Norm** live PyTorch experiment (bar chart on `[3, -1, 2, 0]`, forward stream RMS showing No-Norm exploding to `NaN` after L6, and backward relative gradient scaling showing Pre-Norm staying calmer than Post-Norm).
+   - Consolidated `nn.Linear` 3D shape mechanics and `SwiGLU` (576 params) vs. `NormalMLP` (512 params) comparison into Section 6 table.
+
+4. **Created `.gitignore` & `ai-editor-notes/EDIT_LOG.md`**
+   - Added `.gitignore` for local Jupyter/Python clutter and created tracked `ai-editor-notes/EDIT_LOG.md` so multi-thread handoff notes stay organized and sync cleanly across machines.
+
+---
+
+## Quick Workflow for the Next AI Thread (When `LabN_*.ipynb` Arrives)
+
+1. Inspect the raw notebook (extract any inline base64 images to inspect them, note hand-coded vs. AI-generated cells, check for `# TODO:` lines or warnings).
+2. Propose any new diagrams/plots (and confirm authorship of ambiguous cells if needed).
+3. Save external conceptual diagrams to `labs/assets/lab<N>/*.webp`.
+4. Format the notebook per `LAB_STYLE_GUIDE.md`, execute all cells sequentially (`1..K`) with zero errors/`stderr`, and visually inspect every generated diagram and Matplotlib plot PNG.
+5. Update **Lab Status Tracker** and append a dated entry to **Chronological Edit History** above.

@@ -1,0 +1,6 @@
+# Jupyter & Python local clutter
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
