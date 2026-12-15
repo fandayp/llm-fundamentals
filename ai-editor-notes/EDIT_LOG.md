@@ -41,8 +41,9 @@ Before editing any lab in this repository:
 | :--- | :--- | :--- | :--- | :--- |
 | Style Guide | `LAB_STYLE_GUIDE.md` | — | Complete | Committed & pushed (`b88af40`) |
 | Lab 1 | `labs/Lab1_Causal_Attention.ipynb` | `lab1/causal_attention_pipeline.webp`, `lab1/qkt_matmul.webp` | Polished, executed (cells 1–6), visually verified | Committed & pushed (`b88af40`) |
-| Lab 2 | `labs/Lab2_RMSNorm_SwiGLU.ipynb` | `lab2/rmsnorm_swiglu_architecture.webp` | Polished, executed (cells 1–5), visually verified | Committed (ready to push) |
-| Repo Hygiene | `.gitignore`, `ai-editor-notes/EDIT_LOG.md` | — | Created (tracks handoff log, ignores local Python/Jupyter clutter) | Committed (ready to push) |
+| Lab 2 | `labs/Lab2_RMSNorm_SwiGLU.ipynb` | `lab2/rmsnorm_swiglu_architecture.webp` | Polished, executed (cells 1–5), visually verified | Committed (`b7ead7e`) |
+| Lab 3 | `labs/Lab3_Multi-head_Causal_Attention.ipynb` | `lab3/multihead_attention_architecture.webp` | Polished, executed (cells 1–5), visually verified | Committed (ready to push) |
+| Repo Hygiene | `.gitignore`, `ai-editor-notes/EDIT_LOG.md` | — | Created (tracks handoff log, ignores local Python/Jupyter clutter) | Committed (`b7ead7e`) |
 
 ---
 
@@ -73,8 +74,17 @@ Before editing any lab in this repository:
      3. `5.3`: 3-panel **Before & After `RMSNorm` + 24-Layer Pre-Norm vs. Post-Norm vs. No-Norm** live PyTorch experiment (bar chart on `[3, -1, 2, 0]`, forward stream RMS showing No-Norm exploding to `NaN` after L6, and backward relative gradient scaling showing Pre-Norm staying calmer than Post-Norm).
    - Consolidated `nn.Linear` 3D shape mechanics and `SwiGLU` (576 params) vs. `NormalMLP` (512 params) comparison into Section 6 table.
 
-4. **Created `.gitignore` & `ai-editor-notes/EDIT_LOG.md`**
+4. **Created `.gitignore` & `ai-editor-notes/EDIT_LOG.md` (committed `b7ead7e`)**
    - Added `.gitignore` for local Jupyter/Python clutter and created tracked `ai-editor-notes/EDIT_LOG.md` so multi-thread handoff notes stay organized and sync cleanly across machines.
+
+5. **Formatted & Verified `labs/Lab3_Multi-head_Causal_Attention.ipynb`**
+   - Rebuilt into 14 clean cells following `LAB_STYLE_GUIDE.md`; removed stray trailing triple-backtick in Cell 2 and empty trailing Cell 3; added concise "Expressiveness, Not Speed" callout in Section 1.
+   - Preserved user's hand-coded `MultiHeadCausalAttention` logic verbatim with `# TODO:` / `# pass` replaced by clean numbered comments (`# 1.`–`# 5.`); split out AI-generated self-check tests (`Lab 3 passed!`).
+   - Generated `labs/assets/lab3/multihead_attention_architecture.webp` (Fused-QKV Multi-Head Causal Attention shape journey).
+   - Added 3 executed Matplotlib plots + live PyTorch verifications:
+     1. `5.1`: Per-Head Causal Attention heatmaps (Head 0 vs. Head 1) + causality perturbation check (`t_4 ← 999.0` leaves `t_0..t_3` diff at `0.00`).
+     2. `5.2`: Color-coded token grid proving why `.view(B, h, T, d_k)` silently scrambles tokens across heads while `.view(B, T, h, d_k).transpose(1, 2)` keeps every token intact.
+     3. `6`: Contiguous `(2×3)` vs. transposed `(3×2)` RAM buffer & stride diagram + live PyTorch check showing `.is_contiguous()`, `.stride()`, catching `.view()`'s `RuntimeError`, and succeeding with `.reshape()`.
 
 ---
 
