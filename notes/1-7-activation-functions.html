@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.7 Activation Functions — Concept Notes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --code-bg: #1e293b;
+    --code-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+  }
+  .meta {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+  li { margin-bottom: 0.45rem; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .callout strong { color: var(--accent); }
+  .math-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.93rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 1.1rem 1.25rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  p code, li code, td code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  .figure figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0;
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  details[open] summary { margin-bottom: 0.75rem; }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Level 1: Foundations</div>
+  <h1>1.7 Activation Functions</h1>
+  <div class="meta">Nov 28&ndash;29, 2026 &middot; Builds on: 1.2 Backpropagation, 1.6 The transformer block &middot; Next: 2.1 Adam and AdamW</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<p>An <strong>activation function</strong> is a fixed bend applied to every number a layer produces. Without one, stacking layers buys nothing: two linear layers in a row equal one (Exercise 1 of 1.6), and a network of them can only draw straight lines. With a bend after every hidden layer, the same network can draw curves. The six covered here are <strong>sigmoid</strong>, <strong>tanh</strong>, <strong>ReLU</strong>, <strong>leaky ReLU</strong>, <strong>GELU</strong>, and <strong>SiLU</strong>, and modern LLMs use SiLU as a gate (<strong>SwiGLU</strong>). Softmax is listed next to them in libraries, but it works on a whole vector at once, which makes it a different kind of thing.</p>
+
+<h2>Key Terms</h2>
+<ul>
+  <li><strong>Pre-activation ($z$).</strong> The number a layer computes before the bend: one token's vector times one column of a table, $z = x \cdot w$. In 1.6's MLP every token makes $4d$ of them.</li>
+  <li><strong>Activation function ($f(z)$).</strong> A fixed rule applied to each pre-activation on its own, also called a <em>non-linearity</em>. The six here have no knobs: training changes the tables around them, never the bend itself.</li>
+  <li><strong>Linear.</strong> A rule made only of multiplying and adding. In one dimension it draws a straight line, and any stack of linear layers is still one linear layer.</li>
+  <li><strong>Saturate.</strong> Where a curve goes flat, big inputs all give nearly the same output and the slope is close to $0$. Backpropagation (1.2) multiplies slopes layer by layer, so a flat stretch passes almost nothing back.</li>
+  <li><strong>Dead unit.</strong> A ReLU unit whose input is negative for every example. Its output and its slope are always $0$, so training can no longer move its knobs.</li>
+  <li><strong>Gate.</strong> A number between "off" ($0$) and "on" ($1$) that multiplies another number to decide how much of it passes.</li>
+</ul>
+
+<h2>From the Step to SwiGLU</h2>
+<p>Each function in the family answered a weakness of the one before:</p>
+<ul>
+  <li><strong>Sigmoid:</strong> Smoothly squashes any number into $(0, 1)$, making outputs easy to read as probabilities—but its slope never exceeds $0.25$ and its outputs aren't centred at $0$, causing gradients to vanish in deep stacks.</li>
+  <li><strong>tanh:</strong> Rescales sigmoid to $(-1, 1)$ so outputs are centred around $0$ and peak slope reaches $1$, but it still saturates flat beyond about $\pm 2$.</li>
+  <li><strong>ReLU (Glorot et al., 2011):</strong> Simply keeps positive numbers and zeroes out negative ones. Its slope is an exact $1$ for every positive input (no saturation on the right!), though negative-stuck units can go permanently dead.</li>
+  <li><strong>Leaky ReLU (Maas et al., 2013):</strong> Lets negative inputs through at $1\%$ ($0.01z$), so no unit dies. On speech recognition it tied plain ReLU, and both beat tanh.</li>
+  <li><strong>GELU (2016) &amp; SiLU / Swish (2017):</strong> Smooth versions of ReLU that bend gently near $0$ and dip slightly below zero before returning toward $0$, letting negative inputs pass a small signal and slope. GPT-2 uses GELU.</li>
+  <li><strong>SwiGLU (Shazeer, 2020):</strong> Uses SiLU as a gate on a second set of hidden numbers. The Llama models replaced ReLU with it for lower loss at equal compute.</li>
+</ul>
+
+<div class="callout">
+  <strong>Explain it to a friend:</strong> "A neural network mixes numbers by multiplying and adding, step after step. Mixing alone can only draw straight lines, however many steps are stacked. An activation function bends every number a little after each step, like a hinge, and with enough hinges the network can draw any shape."
+</div>
+
+<h2>How It Works</h2>
+<p>Each activation applies a fixed scalar rule to every pre-activation $z$:</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+\mathrm{sigmoid}(z) &= \frac{1}{1 + e^{-z}}, & \mathrm{sigmoid}'(z) &= s(1 - s) \\[6pt]
+\mathrm{tanh}(z) &= \frac{2}{1 + e^{-2z}} - 1, & \mathrm{tanh}'(z) &= 1 - \mathrm{tanh}^2(z) \\[6pt]
+\mathrm{ReLU}(z) &= \max(0,\; z), & \mathrm{LeakyReLU}(z) &= \begin{cases} z & z > 0 \\ 0.01z & z \le 0 \end{cases} \\[6pt]
+\mathrm{GELU}(z) &= z \cdot \Phi(z) = z \cdot \tfrac{1}{2}\!\left(1 + \mathrm{erf}\!\left(\tfrac{z}{\sqrt{2}}\right)\right), & \mathrm{SiLU}(z) &= z \cdot \mathrm{sigmoid}(z)
+\end{aligned}
+$$
+</div>
+
+<p><strong>Line by line:</strong> Sigmoid divides $1$ by $1 + e^{-z}$, so a very negative $z$ gives almost $0$ and a very positive one almost $1$. $\mathrm{tanh}$ is the same S shape, moved and stretched to run from $-1$ to $1$ (its slope peaks at $1$ at $z = 0$ and falls to $0.07$ by $z = \pm 2$). ReLU keeps positive numbers and replaces negative ones with $0$ (slope is $1$ for every positive input and $0$ for negative ones; at exact $0$, PyTorch uses $0$); leaky ReLU keeps $1\%$ of negative ones instead. In GELU, $\Phi(z)$ is the chance that a draw from a standard bell curve lands below $z$ ($\Phi(0) = 0.5,\; \Phi(1) = 0.841$). GELU and SiLU both multiply $z$ by a soft switch near $0$ for very negative $z$ and near $1$ for large $z$: far from $0$ they act like ReLU, and near $0$ they bend smoothly instead of snapping.</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 245" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="245" rx="6" fill="#ffffff"/>
+    <!-- Panel 1: Activation Values -->
+    <text x="180" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">1. Activation Curves f(z)</text>
+    <!-- Axes (origin at 180.0, 158.2) -->
+    <line x1="45" y1="158.2" x2="315" y2="158.2" stroke="#94a3b8" stroke-width="1.2"/>
+    <line x1="180.0" y1="38" x2="180.0" y2="202" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="52" y="172" font-size="9.5" fill="#64748b" font-family="sans-serif">&minus;3.5</text>
+    <text x="312" y="172" text-anchor="end" font-size="9.5" fill="#64748b" font-family="sans-serif">+3.5</text>
+
+    <!-- Exact curves -->
+    <polyline points="45.0,157.2 48.9,157.1 52.7,157.0 56.6,156.9 60.4,156.7 64.3,156.6 68.1,156.4 72.0,156.3 75.9,156.1 79.7,155.9 83.6,155.7 87.4,155.4 91.3,155.1 95.1,154.9 99.0,154.5 102.9,154.2 106.7,153.9 110.6,153.5 114.4,153.0 118.3,152.6 122.1,152.1 126.0,151.6 129.9,151.1 133.7,150.5 137.6,149.9 141.4,149.2 145.3,148.6 149.1,147.9 153.0,147.2 156.9,146.4 160.7,145.6 164.6,144.9 168.4,144.0 172.3,143.2 176.1,142.4 180.0,141.6 183.9,140.7 187.7,139.9 191.6,139.1 195.4,138.3 199.3,137.5 203.1,136.7 207.0,136.0 210.9,135.3 214.7,134.6 218.6,133.9 222.4,133.3 226.3,132.7 230.1,132.1 234.0,131.5 237.9,131.0 241.7,130.6 245.6,130.1 249.4,129.7 253.3,129.3 257.1,128.9 261.0,128.6 264.9,128.3 268.7,128.0 272.6,127.7 276.4,127.5 280.3,127.3 284.1,127.1 288.0,126.9 291.9,126.7 295.7,126.6 299.6,126.4 303.4,126.3 307.3,126.2 311.1,126.1 315.0,126.0" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="4,2"/>
+    <polyline points="45.0,191.3 48.9,191.3 52.7,191.3 56.6,191.3 60.4,191.2 64.3,191.2 68.1,191.2 72.0,191.1 75.9,191.1 79.7,191.0 83.6,190.9 87.4,190.8 91.3,190.7 95.1,190.6 99.0,190.4 102.9,190.2 106.7,189.9 110.6,189.6 114.4,189.2 118.3,188.8 122.1,188.2 126.0,187.6 129.9,186.8 133.7,185.8 137.6,184.7 141.4,183.4 145.3,181.9 149.1,180.2 153.0,178.2 156.9,176.0 160.7,173.5 164.6,170.8 168.4,167.8 172.3,164.7 176.1,161.5 180.0,158.2 183.9,154.9 187.7,151.6 191.6,148.5 195.4,145.6 199.3,142.8 203.1,140.3 207.0,138.1 210.9,136.1 214.7,134.4 218.6,132.9 222.4,131.6 226.3,130.5 230.1,129.6 234.0,128.8 237.9,128.1 241.7,127.6 245.6,127.1 249.4,126.7 253.3,126.4 257.1,126.2 261.0,126.0 264.9,125.8 268.7,125.6 272.6,125.5 276.4,125.4 280.3,125.3 284.1,125.3 288.0,125.2 291.9,125.2 295.7,125.1 299.6,125.1 303.4,125.1 307.3,125.1 311.1,125.1 315.0,125.0" fill="none" stroke="#d97706" stroke-width="2"/>
+    <polyline points="45.0,158.2 48.9,158.2 52.7,158.2 56.6,158.2 60.4,158.2 64.3,158.2 68.1,158.2 72.0,158.2 75.9,158.2 79.7,158.2 83.6,158.2 87.4,158.2 91.3,158.2 95.1,158.2 99.0,158.2 102.9,158.2 106.7,158.2 110.6,158.2 114.4,158.2 118.3,158.2 122.1,158.2 126.0,158.2 129.9,158.2 133.7,158.2 137.6,158.2 141.4,158.2 145.3,158.2 149.1,158.2 153.0,158.2 156.9,158.2 160.7,158.2 164.6,158.2 168.4,158.2 172.3,158.2 176.1,158.2 180.0,158.2 183.9,154.9 187.7,151.5 191.6,148.2 195.4,144.9 199.3,141.6 203.1,138.3 207.0,134.9 210.9,131.6 214.7,128.3 218.6,125.0 222.4,121.7 226.3,118.3 230.1,115.0 234.0,111.7 237.9,108.4 241.7,105.1 245.6,101.7 249.4,98.4 253.3,95.1 257.1,91.8 261.0,88.5 264.9,85.1 268.7,81.8 272.6,78.5 276.4,75.2 280.3,71.9 284.1,68.6 288.0,65.2 291.9,61.9 295.7,58.6 299.6,55.3 303.4,52.0 307.3,48.6 311.1,45.3 315.0,42.0" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+    <polyline points="45.0,158.2 48.9,158.2 52.7,158.2 56.6,158.2 60.4,158.3 64.3,158.3 68.1,158.3 72.0,158.4 75.9,158.5 79.7,158.6 83.6,158.7 87.4,158.8 91.3,159.0 95.1,159.2 99.0,159.4 102.9,159.7 106.7,160.0 110.6,160.3 114.4,160.7 118.3,161.1 122.1,161.5 126.0,161.9 129.9,162.3 133.7,162.8 137.6,163.1 141.4,163.4 145.3,163.7 149.1,163.8 153.0,163.8 156.9,163.6 160.7,163.3 164.6,162.7 168.4,162.0 172.3,161.0 176.1,159.7 180.0,158.2 183.9,156.4 187.7,154.3 191.6,152.0 195.4,149.5 199.3,146.7 203.1,143.7 207.0,140.6 210.9,137.2 214.7,133.8 218.6,130.2 222.4,126.6 226.3,122.9 230.1,119.2 234.0,115.5 237.9,111.7 241.7,108.0 245.6,104.3 249.4,100.6 253.3,96.9 257.1,93.3 261.0,89.7 264.9,86.2 268.7,82.6 272.6,79.2 276.4,75.7 280.3,72.3 284.1,68.9 288.0,65.5 291.9,62.1 295.7,58.7 299.6,55.4 303.4,52.0 307.3,48.7 311.1,45.4 315.0,42.0" fill="none" stroke="#2563eb" stroke-width="2.2"/>
+    <polyline points="45.0,161.6 48.9,161.8 52.7,162.1 56.6,162.3 60.4,162.6 64.3,162.9 68.1,163.2 72.0,163.5 75.9,163.8 79.7,164.1 83.6,164.5 87.4,164.8 91.3,165.1 95.1,165.5 99.0,165.8 102.9,166.1 106.7,166.4 110.6,166.6 114.4,166.9 118.3,167.1 122.1,167.3 126.0,167.4 129.9,167.4 133.7,167.4 137.6,167.3 141.4,167.1 145.3,166.8 149.1,166.4 153.0,165.9 156.9,165.2 160.7,164.4 164.6,163.5 168.4,162.4 172.3,161.2 176.1,159.7 180.0,158.2 183.9,156.4 187.7,154.5 191.6,152.5 195.4,150.2 199.3,147.8 203.1,145.3 207.0,142.6 210.9,139.8 214.7,136.9 218.6,133.9 222.4,130.8 226.3,127.6 230.1,124.3 234.0,120.9 237.9,117.5 241.7,114.0 245.6,110.5 249.4,106.9 253.3,103.3 257.1,99.7 261.0,96.1 264.9,92.4 268.7,88.8 272.6,85.1 276.4,81.5 280.3,77.8 284.1,74.2 288.0,70.6 291.9,66.9 295.7,63.3 299.6,59.7 303.4,56.1 307.3,52.5 311.1,49.0 315.0,45.4" fill="none" stroke="#16a34a" stroke-width="2" stroke-dasharray="6,2"/>
+
+    <!-- Divider -->
+    <line x1="342" y1="18" x2="342" y2="210" stroke="#e2e8f0" stroke-width="1.5"/>
+
+    <!-- Panel 2: Slopes f'(z) -->
+    <text x="520" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">2. Slopes f&prime;(z) (Backprop Signal)</text>
+    <!-- Axes (origin at 520.0, 175.7; y=1.0 at 64.3; y=0.25 at 147.9) -->
+    <line x1="385" y1="175.7" x2="655" y2="175.7" stroke="#94a3b8" stroke-width="1.2"/>
+    <line x1="520.0" y1="38" x2="520.0" y2="202" stroke="#94a3b8" stroke-width="1.2"/>
+    <line x1="385" y1="64.3" x2="655" y2="64.3" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+    <line x1="385" y1="147.9" x2="655" y2="147.9" stroke="#fecaca" stroke-width="1" stroke-dasharray="3,3"/>
+    <text x="380" y="68" text-anchor="end" font-size="9.5" fill="#475569" font-family="sans-serif">1.0</text>
+    <text x="380" y="151" text-anchor="end" font-size="9.5" font-weight="700" fill="#dc2626" font-family="sans-serif">0.25</text>
+
+    <!-- Exact derivative curves -->
+    <polyline points="385.0,172.5 388.9,172.2 392.7,171.9 396.6,171.5 400.4,171.1 404.3,170.7 408.1,170.2 412.0,169.7 415.9,169.1 419.7,168.5 423.6,167.9 427.4,167.2 431.3,166.5 435.1,165.7 439.0,164.9 442.9,164.0 446.7,163.1 450.6,162.2 454.4,161.2 458.3,160.1 462.1,159.1 466.0,158.0 469.9,157.0 473.7,155.9 477.6,154.8 481.4,153.8 485.3,152.8 489.1,151.9 493.0,151.0 496.9,150.2 500.7,149.5 504.6,148.9 508.4,148.5 512.3,148.1 516.1,147.9 520.0,147.9 523.9,147.9 527.7,148.1 531.6,148.5 535.4,148.9 539.3,149.5 543.1,150.2 547.0,151.0 550.9,151.9 554.7,152.8 558.6,153.8 562.4,154.8 566.3,155.9 570.1,157.0 574.0,158.0 577.9,159.1 581.7,160.1 585.6,161.2 589.4,162.2 593.3,163.1 597.1,164.0 601.0,164.9 604.9,165.7 608.7,166.5 612.6,167.2 616.4,167.9 620.3,168.5 624.1,169.1 628.0,169.7 631.9,170.2 635.7,170.7 639.6,171.1 643.4,171.5 647.3,171.9 651.1,172.2 655.0,172.5" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="4,2"/>
+    <polyline points="385.0,175.3 388.9,175.2 392.7,175.1 396.6,175.0 400.4,174.8 404.3,174.6 408.1,174.4 412.0,174.1 415.9,173.7 419.7,173.3 423.6,172.8 427.4,172.1 431.3,171.3 435.1,170.4 439.0,169.2 442.9,167.8 446.7,166.2 450.6,164.2 454.4,161.8 458.3,158.9 462.1,155.6 466.0,151.6 469.9,147.0 473.7,141.7 477.6,135.7 481.4,128.9 485.3,121.5 489.1,113.4 493.0,105.0 496.9,96.4 500.7,88.1 504.6,80.4 508.4,73.7 512.3,68.6 516.1,65.4 520.0,64.3 523.9,65.4 527.7,68.6 531.6,73.7 535.4,80.4 539.3,88.1 543.1,96.4 547.0,105.0 550.9,113.4 554.7,121.5 558.6,128.9 562.4,135.7 566.3,141.7 570.1,147.0 574.0,151.6 577.9,155.6 581.7,158.9 585.6,161.8 589.4,164.2 593.3,166.2 597.1,167.8 601.0,169.2 604.9,170.4 608.7,171.3 612.6,172.1 616.4,172.8 620.3,173.3 624.1,173.7 628.0,174.1 631.9,174.4 635.7,174.6 639.6,174.8 643.4,175.0 647.3,175.1 651.1,175.2 655.0,175.3" fill="none" stroke="#d97706" stroke-width="2"/>
+    <polyline points="385.0,175.7 388.9,175.7 392.7,175.7 396.6,175.7 400.4,175.7 404.3,175.7 408.1,175.7 412.0,175.7 415.9,175.7 419.7,175.7 423.6,175.7 427.4,175.7 431.3,175.7 435.1,175.7 439.0,175.7 442.9,175.7 446.7,175.7 450.6,175.7 454.4,175.7 458.3,175.7 462.1,175.7 466.0,175.7 469.9,175.7 473.7,175.7 477.6,175.7 481.4,175.7 485.3,175.7 489.1,175.7 493.0,175.7 496.9,175.7 500.7,175.7 504.6,175.7 508.4,175.7 512.3,175.7 516.1,175.7 520.0,175.7 523.9,64.3 527.7,64.3 531.6,64.3 535.4,64.3 539.3,64.3 543.1,64.3 547.0,64.3 550.9,64.3 554.7,64.3 558.6,64.3 562.4,64.3 566.3,64.3 570.1,64.3 574.0,64.3 577.9,64.3 581.7,64.3 585.6,64.3 589.4,64.3 593.3,64.3 597.1,64.3 601.0,64.3 604.9,64.3 608.7,64.3 612.6,64.3 616.4,64.3 620.3,64.3 624.1,64.3 628.0,64.3 631.9,64.3 635.7,64.3 639.6,64.3 643.4,64.3 647.3,64.3 651.1,64.3 655.0,64.3" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+    <polyline points="385.0,176.0 388.9,176.1 392.7,176.3 396.6,176.5 400.4,176.7 404.3,177.0 408.1,177.4 412.0,177.9 415.9,178.5 419.7,179.1 423.6,179.9 427.4,180.8 431.3,181.8 435.1,182.9 439.0,184.0 442.9,185.2 446.7,186.4 450.6,187.5 454.4,188.6 458.3,189.4 462.1,189.9 466.0,190.1 469.9,189.8 473.7,188.9 477.6,187.3 481.4,185.0 485.3,181.9 489.1,177.9 493.0,173.1 496.9,167.4 500.7,160.9 504.6,153.7 508.4,145.9 512.3,137.5 516.1,128.9 520.0,120.0 523.9,111.1 527.7,102.5 531.6,94.1 535.4,86.3 539.3,79.1 543.1,72.6 547.0,66.9 550.9,62.1 554.7,58.1 558.6,55.0 562.4,52.7 566.3,51.1 570.1,50.2 574.0,49.9 577.9,50.1 581.7,50.6 585.6,51.4 589.4,52.5 593.3,53.6 597.1,54.8 601.0,56.0 604.9,57.1 608.7,58.2 612.6,59.2 616.4,60.1 620.3,60.9 624.1,61.5 628.0,62.1 631.9,62.6 635.7,63.0 639.6,63.3 643.4,63.5 647.3,63.7 651.1,63.9 655.0,64.0" fill="none" stroke="#2563eb" stroke-width="2.2"/>
+    <polyline points="385.0,183.5 388.9,184.0 392.7,184.4 396.6,184.8 400.4,185.2 404.3,185.5 408.1,185.9 412.0,186.2 415.9,186.5 419.7,186.7 423.6,186.8 427.4,186.8 431.3,186.8 435.1,186.6 439.0,186.3 442.9,185.8 446.7,185.2 450.6,184.3 454.4,183.2 458.3,181.9 462.1,180.3 466.0,178.4 469.9,176.2 473.7,173.7 477.6,170.9 481.4,167.7 485.3,164.1 489.1,160.2 493.0,156.0 496.9,151.5 500.7,146.7 504.6,141.7 508.4,136.5 512.3,131.1 516.1,125.6 520.0,120.0 523.9,114.4 527.7,108.9 531.6,103.5 535.4,98.3 539.3,93.3 543.1,88.5 547.0,84.0 550.9,79.8 554.7,75.9 558.6,72.3 562.4,69.1 566.3,66.3 570.1,63.8 574.0,61.6 577.9,59.7 581.7,58.1 585.6,56.8 589.4,55.7 593.3,54.8 597.1,54.2 601.0,53.7 604.9,53.4 608.7,53.2 612.6,53.2 616.4,53.2 620.3,53.3 624.1,53.5 628.0,53.8 631.9,54.1 635.7,54.5 639.6,54.8 643.4,55.2 647.3,55.6 651.1,56.0 655.0,56.5" fill="none" stroke="#16a34a" stroke-width="2" stroke-dasharray="6,2"/>
+
+    <!-- Legend strip at bottom -->
+    <line x1="68" y1="226" x2="88" y2="226" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="4,2"/>
+    <text x="93" y="230" font-size="10.5" font-weight="600" fill="#dc2626" font-family="sans-serif">Sigmoid</text>
+
+    <line x1="165" y1="226" x2="185" y2="226" stroke="#d97706" stroke-width="2.2"/>
+    <text x="190" y="230" font-size="10.5" font-weight="600" fill="#d97706" font-family="sans-serif">tanh</text>
+
+    <line x1="242" y1="226" x2="262" y2="226" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="267" y="230" font-size="10.5" font-weight="600" fill="#0f172a" font-family="sans-serif">ReLU</text>
+
+    <line x1="322" y1="226" x2="342" y2="226" stroke="#2563eb" stroke-width="2.2"/>
+    <text x="347" y="230" font-size="10.5" font-weight="600" fill="#2563eb" font-family="sans-serif">GELU</text>
+
+    <line x1="406" y1="226" x2="426" y2="226" stroke="#16a34a" stroke-width="2.2" stroke-dasharray="6,2"/>
+    <text x="431" y="230" font-size="10.5" font-weight="600" fill="#16a34a" font-family="sans-serif">SiLU (Swish)</text>
+
+    <text x="645" y="230" text-anchor="end" font-size="10" fill="#475569" font-family="sans-serif">z &isin; [&minus;3.5, +3.5]</text>
+  </svg>
+  <figcaption>Left: activation outputs $f(z)$. Right: their derivatives $f'(z)$—notice sigmoid's slope never rises above $0.25$, while ReLU, GELU, and SiLU stay near $1$ for positive inputs.</figcaption>
+</figure>
+
+<h3>Worked Example by Hand</h3>
+<p>One positive and one negative input:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+\mathrm{sigmoid}(1) &= \frac{1}{1 + e^{-1}} = \frac{1}{1 + 0.368} = 0.731 \\[4pt]
+\mathrm{sigmoid}'(1) &= 0.731 \times (1 - 0.731) = 0.197 \\[10pt]
+\mathrm{ReLU}(-1) &= \max(0,\; -1) = 0 \\[4pt]
+\mathrm{GELU}(-1) &= -1 \times \Phi(-1) = -1 \times 0.159 = -0.159 \\[4pt]
+\mathrm{SiLU}(-1) &= -1 \times \mathrm{sigmoid}(-1) = -1 \times 0.269 = -0.269
+\end{aligned}
+$$
+</div>
+
+<p>Computed in code for five inputs:</p>
+<table>
+  <thead>
+    <tr>
+      <th>Function</th>
+      <th>$z = -2$</th>
+      <th>$z = -1$</th>
+      <th>$z = 0$</th>
+      <th>$z = 1$</th>
+      <th>$z = 2$</th>
+      <th>Slope at $-1$</th>
+      <th>Slope at $1$</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Sigmoid</strong></td>
+      <td>$0.119$</td>
+      <td>$0.269$</td>
+      <td>$0.5$</td>
+      <td>$0.731$</td>
+      <td>$0.881$</td>
+      <td>$0.197$</td>
+      <td>$0.197$</td>
+    </tr>
+    <tr>
+      <td><strong>tanh</strong></td>
+      <td>$-0.964$</td>
+      <td>$-0.762$</td>
+      <td>$0$</td>
+      <td>$0.762$</td>
+      <td>$0.964$</td>
+      <td>$0.420$</td>
+      <td>$0.420$</td>
+    </tr>
+    <tr>
+      <td><strong>ReLU</strong></td>
+      <td>$0$</td>
+      <td>$0$</td>
+      <td>$0$</td>
+      <td>$1$</td>
+      <td>$2$</td>
+      <td>$0$</td>
+      <td>$1$</td>
+    </tr>
+    <tr>
+      <td><strong>Leaky ReLU</strong></td>
+      <td>$-0.02$</td>
+      <td>$-0.01$</td>
+      <td>$0$</td>
+      <td>$1$</td>
+      <td>$2$</td>
+      <td>$0.01$</td>
+      <td>$1$</td>
+    </tr>
+    <tr>
+      <td><strong>GELU</strong></td>
+      <td>$-0.046$</td>
+      <td>$-0.159$</td>
+      <td>$0$</td>
+      <td>$0.841$</td>
+      <td>$1.954$</td>
+      <td>$-0.083$</td>
+      <td>$1.083$</td>
+    </tr>
+    <tr>
+      <td><strong>SiLU</strong></td>
+      <td>$-0.238$</td>
+      <td>$-0.269$</td>
+      <td>$0$</td>
+      <td>$0.731$</td>
+      <td>$1.762$</td>
+      <td>$0.072$</td>
+      <td>$0.928$</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Sigmoid's slope stays under $0.2$ even at these friendly inputs. GELU and SiLU dip below $0$ and come back up, with lowest points of $-0.17$ near $z = -0.75$ and $-0.28$ near $z = -1.28$. So a negative input still passes a small signal and a small slope, where ReLU passes nothing.</p>
+
+<p><strong>What each one does to a crowd of numbers:</strong> Feed $10{,}000$ standard bell-curve draws (roughly what a normalized layer hands the MLP) through each function: <strong>Sigmoid</strong> shifts the whole crowd around $0.5$ (not centred); <strong>tanh</strong> keeps the centre but piles values up at $\pm 1$ where slopes die; <strong>ReLU</strong> leaves the positive half untouched and stacks the entire negative half onto exact $0$; <strong>GELU</strong> and <strong>SiLU</strong> fold the negative half into a narrow band just below $0$ instead of a single point.</p>
+
+<h3>The Gated Form: SwiGLU</h3>
+<p>Llama's MLP uses three tables instead of two. Two of them make two hidden vectors from the same token. SiLU of the first becomes a gate that scales the second number by number, and the third table narrows back:</p>
+<div class="math-box">
+$$
+\mathrm{FFN}_{\mathrm{SwiGLU}}(x) = \big(\mathrm{SiLU}(x W) \odot x V\big)\, W_2
+$$
+</div>
+<p>$\odot$ multiplies two vectors number by number. Where the gate is near $0$, that hidden number is switched off for this token; where it is near $1$ the number passes, and above $1$ it is boosted, since SiLU is not capped at $1$. Three tables cost $1.5\times$ as much as two at the same hidden size, so Shazeer (2020) shrank the hidden size to $2/3$ ($3{,}072$ down to $2{,}048$), and LLaMA does the same with $\frac{2}{3} \cdot 4d$. At equal cost, SwiGLU reached a log-perplexity of $1.944$ after $65{,}536$ steps, against $1.997$ for ReLU and $1.983$ for GELU (lower is better).</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 180" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="180" rx="6" fill="#ffffff"/>
+    <text x="340" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">SwiGLU Gated MLP (3 Tables, Hidden Size &approx; 2/3 &times; 4d)</text>
+
+    <!-- Input x -->
+    <rect x="24" y="74" width="74" height="36" rx="5" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+    <text x="61" y="96" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a" font-family="sans-serif">x (d)</text>
+
+    <!-- Split arrows -->
+    <polyline points="98,92 122,92 122,58 148,58" fill="none" stroke="#16a34a" stroke-width="1.8"/>
+    <polyline points="122,92 122,126 148,126" fill="none" stroke="#2563eb" stroke-width="1.8"/>
+
+    <!-- Gate branch (top) -->
+    <rect x="148" y="40" width="110" height="36" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+    <text x="203" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d" font-family="sans-serif">x W (h)</text>
+    <line x1="258" y1="58" x2="284" y2="58" stroke="#16a34a" stroke-width="1.8"/>
+    <rect x="284" y="40" width="84" height="36" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
+    <text x="326" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e" font-family="sans-serif">SiLU(&middot;)</text>
+
+    <!-- Value branch (bottom) -->
+    <rect x="148" y="108" width="220" height="36" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="258" y="130" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af" font-family="sans-serif">Value path: x V (h)</text>
+
+    <!-- Elementwise multiply node -->
+    <polyline points="368,58 416,58 416,78" fill="none" stroke="#16a34a" stroke-width="1.8"/>
+    <polyline points="368,126 416,126 416,106" fill="none" stroke="#2563eb" stroke-width="1.8"/>
+    <circle cx="416" cy="92" r="14" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="416" y="97" text-anchor="middle" font-size="15" font-weight="700" fill="#1e40af" font-family="sans-serif">&odot;</text>
+
+    <!-- Down projection W2 -->
+    <line x1="430" y1="92" x2="462" y2="92" stroke="#0f172a" stroke-width="1.8"/>
+    <rect x="462" y="74" width="96" height="36" rx="5" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+    <text x="510" y="96" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="sans-serif">&times; W&#8322; (h&rarr;d)</text>
+
+    <!-- Output -->
+    <line x1="558" y1="92" x2="584" y2="92" stroke="#0f172a" stroke-width="1.8"/>
+    <polygon points="588,92 580,87 580,97" fill="#0f172a"/>
+    <rect x="588" y="74" width="68" height="36" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+    <text x="622" y="96" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d" font-family="sans-serif">out (d)</text>
+
+    <text x="340" y="164" text-anchor="middle" font-size="10.5" fill="#475569" font-family="sans-serif">SiLU(xW) acts as a per-token soft gate deciding which features of xV pass through W&#8322;.</text>
+  </svg>
+  <figcaption>SwiGLU splits the expansion into a gate path $\mathrm{SiLU}(xW)$ and a value path $xV$, multiplies them elementwise, and projects back to $d$.</figcaption>
+</figure>
+
+<h3>Is Softmax an Activation?</h3>
+<p>Only in a loose sense. Libraries list it with the others (PyTorch's <code>nn.Softmax</code> sits next to <code>nn.ReLU</code>), and it is a fixed function applied after a layer. But softmax acts on a <em>whole vector</em> at once so outputs add up to $1$ (1.3), meaning every output depends on every input:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+\mathrm{softmax}(2,\; 1,\; 0) &= (0.665,\; 0.245,\; 0.090) \\
+\mathrm{softmax}(2,\; 1,\; 3) &= (0.245,\; 0.090,\; 0.665) \\
+\mathrm{sigmoid}(2) &= 0.881 \text{ in both cases}
+\end{aligned}
+$$
+</div>
+
+<h2>Which One, Where, and Why</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Function</th>
+      <th>Where It Appears</th>
+      <th>Why There</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Sigmoid</strong></td>
+      <td>Last layer of a yes/no classifier; gates inside LSTMs, SiLU, and GLU</td>
+      <td>Reads as a probability or on/off amount in $(0, 1)$. Between hidden layers it fades slopes.</td>
+    </tr>
+    <tr>
+      <td><strong>tanh</strong></td>
+      <td>State of LSTMs/RNNs; small older networks (1.2); GPT-2's GELU shortcut</td>
+      <td>Centred on $0$ and bounded, keeping recurrent states from blowing up. Goes flat beyond $\pm 2$.</td>
+    </tr>
+    <tr>
+      <td><strong>ReLU</strong></td>
+      <td><code>microgpt</code>; MLP of the original Transformer (Vaswani et al., 2017)</td>
+      <td>Simplest and cheapest, with slope $1$ for every positive input. Risk: dead units.</td>
+    </tr>
+    <tr>
+      <td><strong>Leaky ReLU</strong></td>
+      <td>Drop-in swap when ReLU units die</td>
+      <td>Never fully dead ($0.01$ slope on negatives); matched ReLU on speech recognition (Maas et al., 2013).</td>
+    </tr>
+    <tr>
+      <td><strong>GELU</strong></td>
+      <td>GPT-2 (computed with a tanh shortcut)</td>
+      <td>Smooth and lets a little through below $0$; beat ReLU on vision, language, and speech (Hendrycks &amp; Gimpel, 2016).</td>
+    </tr>
+    <tr>
+      <td><strong>SiLU</strong></td>
+      <td>Inside SwiGLU; also published as Swish</td>
+      <td>Smooth like GELU and cheaper to compute; beat ReLU in deeper models (Ramachandran et al., 2017).</td>
+    </tr>
+    <tr>
+      <td><strong>SwiGLU</strong></td>
+      <td>Llama models (LLaMA, Llama 3) and modern open-weight LLMs</td>
+      <td>Lower loss than ReLU or GELU at identical parameter and compute cost (Shazeer, 2020).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>See It Happen: Fitting a Curve &amp; Surviving Depth</h2>
+<ul>
+  <li><strong>Fitting $\sin(3x)$ on $[-2, 2]$ with 16 hidden units:</strong> Without a bend, the network settles on the best straight line (error $0.436$) and stays there at every learning rate. <strong>ReLU</strong> builds the curve out of straight pieces (13 of its 16 kinks inside $[-2, 2]$ in seed 0), but was the least reliable: 2 of 5 seeds stopped at errors of $0.050$ and $0.095$—the exact runs with the most dead units ($4$ and $7$ of $16$, against $2$ in the good runs). <strong>tanh</strong> and <strong>GELU</strong> bent smoothly and fit almost exactly. Even <strong>sigmoid</strong> fit well ($0.0001$) because a single hidden layer doesn't suffer depth attenuation.</li>
+  <li><strong>Depth is where sigmoid fails:</strong> In plain 64-wide stacks without residuals (initialized at PyTorch's <code>calculate_gain</code>: $1$ for sigmoid, $5/3$ for tanh, $\sqrt{2}$ for ReLU), multiplying one slope per layer causes sigmoid's backward signal to collapse rapidly with depth while ReLU stays steady—which is why hidden layers moved from sigmoid to ReLU/GELU/SiLU and modern models add residuals and normalization (1.6).</li>
+</ul>
+
+<h2>The Numbers That Matter</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Number</th>
+      <th>What It Controls</th>
+      <th>Typical Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>MLP hidden size</strong></td>
+      <td>How many bends each token gets per layer</td>
+      <td>$4d$ with ReLU/GELU ($3{,}072$ for GPT-2's $768$; $64$ for <code>microgpt</code>'s $16$). About $\frac{2}{3} \cdot 4d$ with SwiGLU (Llama 3 8B uses $14{,}336$ for $4{,}096$).</td>
+    </tr>
+    <tr>
+      <td><strong>Sigmoid's top slope</strong></td>
+      <td>Most one sigmoid layer can pass back</td>
+      <td>$0.25$ at $z = 0$, already down to $0.105$ at $z = \pm 2$.</td>
+    </tr>
+    <tr>
+      <td><strong>Leaky slope</strong></td>
+      <td>How much of a negative input passes</td>
+      <td>$0.01$ (Maas et al., 2013).</td>
+    </tr>
+    <tr>
+      <td><strong>GELU formula</strong></td>
+      <td>Exact $\Phi$ vs. tanh approximation</td>
+      <td>PyTorch defaults to exact (<code>approximate='none'</code>); GPT-2 uses the tanh shortcut. Both differ by at most $0.0005$.</td>
+    </tr>
+    <tr>
+      <td><strong>Starting scale (gain)</strong></td>
+      <td>Keeps values/slopes stable at step $0$</td>
+      <td>PyTorch's <code>calculate_gain</code>: $1$ for sigmoid, $5/3$ for tanh, $\sqrt{2}$ for ReLU.</td>
+    </tr>
+    <tr>
+      <td><strong>SwiGLU quality gain</strong></td>
+      <td>Loss at equal compute cost</td>
+      <td>Log-perplexity $1.944$ vs. $1.997$ (ReLU) and $1.983$ (GELU) at $65{,}536$ steps; $1.636$ vs. $1.677$ and $1.679$ at $524{,}288$ steps (Shazeer, 2020).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Using sigmoid between deep hidden layers.</strong> Its max slope of $0.25$ shrinks gradients exponentially with depth; reserve sigmoid for binary probabilities or gates.</li>
+  <li><strong>Ignoring dead ReLU units.</strong> High learning rates or large negative shifts can push ReLU units permanently below $0$ so their gradients stay $0$ forever. Switch to GELU/SiLU or lower the step size.</li>
+  <li><strong>Keeping hidden size at $4d$ when swapping to SwiGLU.</strong> Because SwiGLU uses three matrices ($W, V, W_2$) instead of two, keeping hidden size at $4d$ inflates MLP parameters and compute by $50\%$. Shrink hidden size to $\approx \frac{2}{3} \cdot 4d$ for equal cost.</li>
+  <li><strong>Treating softmax as an elementwise activation.</strong> Changing one entry in a vector changes every other entry's softmax output; use softmax for probability distributions (output head, attention weights), not as an MLP bend.</li>
+</ul>
+
+
+
+<h2>Minimal Code</h2>
+<p>All six activations written out by hand with autograd slopes, plus Llama's <code>SwiGLU</code> block. Checked against PyTorch's built-ins across 1,601 points in $[-8, 8]$ (agrees to within $7 \times 10^{-7}$).</p>
+<pre><code>import torch, torch.nn as nn, torch.nn.functional as F
+
+acts = {                                                  # each rule, written out by hand
+    'sigmoid': lambda z: 1 / (1 + torch.exp(-z)),
+    'tanh':    lambda z: 2 / (1 + torch.exp(-2 * z)) - 1, # = 2*sigmoid(2z) - 1
+    'relu':    lambda z: torch.where(z > 0, z, torch.zeros_like(z)),
+    'leaky':   lambda z: torch.where(z > 0, z, 0.01 * z),
+    'gelu':    lambda z: z * 0.5 * (1 + torch.erf(z / 2 ** 0.5)),  # z * Phi(z)
+    'silu':    lambda z: z / (1 + torch.exp(-z)),                  # z * sigmoid(z)
+}
+
+z = torch.tensor([-2., -1., 0., 1., 2.], requires_grad=True)
+for name, f in acts.items():
+    y = f(z); slope, = torch.autograd.grad(y.sum(), z)    # one slope per input (1.2)
+    print(f'{name:8s}', y.detach().numpy().round(3), slope.numpy().round(3))
+
+class SwiGLU(nn.Module):                                  # Llama's MLP: a gate times a value
+    def __init__(self, d, hidden):
+        super().__init__()
+        self.w, self.v = nn.Linear(d, hidden, bias=False), nn.Linear(d, hidden, bias=False)
+        self.w2 = nn.Linear(hidden, d, bias=False)
+
+    def forward(self, x):                                 # SiLU(xW) gates xV, then narrow back
+        return self.w2(F.silu(self.w(x)) * self.v(x))
+
+print(SwiGLU(16, 43)(torch.randn(1, 5, 16)).shape)        # torch.Size([1, 5, 16])</code></pre>
+<p><strong>Where the GELU line comes from:</strong> the bell curve's $\Phi(z)$ has no simple closed formula, but it equals $0.5 \cdot (1 + \mathrm{erf}(z / \sqrt{2}))$, and <code>erf</code> is built into every maths library. GPT-2's tanh formula is an older shortcut for the same curve.</p>
+
+<h2>Going Deeper</h2>
+<ol>
+  <li><strong>Kill some ReLUs.</strong> With seed $0$, make <code>fc1 = nn.Linear(8, 32)</code> and <code>x = torch.randn(1000, 8)</code>. Compute <code>z = x @ fc1.weight.T + fc1.bias + shift</code> for <code>shift = 0, -1, -2, -3</code>, and count the hidden units that are $0$ for every input after ReLU. Then take GELU's slopes at the same <code>z</code> and count the units whose slope is below $0.001$ in size for every input.</li>
+  <li><strong>Fit the sine.</strong> Build <code>nn.Linear(1, 16)</code>, a bend, <code>nn.Linear(16, 1)</code>, with <code>x = torch.linspace(-2, 2, 200)[:, None]</code> and <code>y = torch.sin(3 * x)</code>. Train with Adam at learning rate <code>0.003</code> for 3,000 steps, seeds $0$ to $4$, once with ReLU and once with no bend. For ReLU, count the dead units at the end and compare them with the final error.</li>
+  <li><strong>SwiGLU at equal cost.</strong> <code>microgpt</code>'s MLP has two $16 \times 64$ tables. Find the hidden size $h$ that gives <code>SwiGLU(16, h)</code> about the same number of knobs, then check the output shape on a <code>(1, 5, 16)</code> input.</li>
+</ol>
+
+<details>
+  <summary>Click to reveal solutions</summary>
+  <ol>
+    <li><strong>Dead ReLUs vs. GELU:</strong> Dead ReLUs are $0,\; 1,\; 21,$ and $32$ of $32$ as shift goes $0,\; -1,\; -2,\; -3$. GELU has <strong>$0$</strong> dead units at any shift—at $-3$ its slopes are small but not zero, so training can still move every unit.</li>
+    <li><strong>Fitting $\sin(3x)$:</strong> No bend gets $0.436$ for every seed (the best straight line). ReLU (seeds $0$ to $4$) gets errors $0.0035,\; 0.0027,\; 0.095,\; 0.050,$ and $0.0021$, with $2,\; 2,\; 7,\; 4,$ and $2$ dead units at the end—more dead units directly track worse fits.</li>
+    <li><strong>SwiGLU equal-cost $h$:</strong> Two-table MLP has $2 \times 16 \times 64 = 2{,}048$ knobs. Setting $3 \times 16 \times h = 2{,}048$ gives $h \approx 42.7 \implies \mathbf{h = 43}$ ($3 \times 16 \times 43 = 2{,}064$ knobs, close to $\frac{2}{3} \times 64$). Output shape is <code>torch.Size([1, 5, 16])</code>.</li>
+  </ol>
+</details>
+
+<h2>Flashcards (Anki Ready)</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Front</th>
+      <th>Back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Why does a network need an activation function?</td>
+      <td>Without one, stacked layers multiply into a single linear layer, which can only draw straight lines. The bend after each layer lets the network draw curves.</td>
+    </tr>
+    <tr>
+      <td>Why did ReLU replace sigmoid between hidden layers?</td>
+      <td>Sigmoid's slope is at most $0.25$, so slopes shrink with every layer on the way back. ReLU's slope is exactly $1$ for every positive input.</td>
+    </tr>
+    <tr>
+      <td>What is a dead ReLU unit?</td>
+      <td>A unit whose input is negative for every example: its output and its slope are always $0$, so training can no longer move it.</td>
+    </tr>
+    <tr>
+      <td>How do GELU and SiLU differ from ReLU?</td>
+      <td>They bend smoothly near $0$ and dip a little below $0$ (to $-0.17$ and $-0.28$), so negative inputs still pass a small signal and a small slope.</td>
+    </tr>
+    <tr>
+      <td>What does SwiGLU do?</td>
+      <td>Two tables make two hidden vectors; SiLU of the first gates the second number by number; a third table narrows back. Hidden size shrinks to $\approx \frac{2}{3} \cdot 4d$ to keep cost equal.</td>
+    </tr>
+    <tr>
+      <td>Is softmax an activation function?</td>
+      <td>Only loosely. It acts on a whole vector, so each output depends on every input and they add up to $1$. Used at the output and in attention, not as an MLP bend.</td>
+    </tr>
+    <tr>
+      <td>Where is sigmoid still the right choice?</td>
+      <td>Where an output must be a probability or an on/off amount between $0$ and $1$: a yes/no output, and the gates inside LSTMs and SiLU.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Sources</h2>
+<ul>
+  <li>Glorot, Bordes, Bengio (2011). <em>Deep Sparse Rectifier Neural Networks</em> (ReLU against tanh and sigmoid; true zeros).</li>
+  <li>Maas, Hannun, Ng (2013). <em>Rectifier Nonlinearities Improve Neural Network Acoustic Models</em> (Leaky ReLU with $0.01$ slope).</li>
+  <li>Hendrycks and Gimpel (2016). <em>Gaussian Error Linear Units (GELUs)</em> ($z \cdot \Phi(z)$).</li>
+  <li>Elfwing, Uchibe, Doya (2017) &amp; Ramachandran, Zoph, Le (2017) (SiLU / Swish).</li>
+  <li>Lu et al. (2019). <em>Dying ReLU and Initialization</em>; Shazeer (2020). <em>GLU Variants Improve Transformer</em> (SwiGLU, $2/3$ hidden size).</li>
+  <li>Vaswani et al. (2017) (ReLU MLP); Touvron et al. (2023) (LLaMA SwiGLU); OpenAI GPT-2 <code>model.py</code>; Karpathy (2026) <code>microgpt</code>.</li>
+</ul>
+
+</body>
+</html>

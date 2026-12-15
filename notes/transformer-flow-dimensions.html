@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transformer Network Flow &amp; Dimensions Diagram</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.25rem;
+  }
+  h1 {
+    font-size: 1.85rem;
+    margin: 0 0 0.4rem;
+  }
+  .meta {
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 0.9rem 1.2rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.25rem 0 1.75rem;
+    font-size: 0.95rem;
+  }
+  .callout strong { color: var(--accent); }
+  .diagram-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem 0.75rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  h2 {
+    font-size: 1.3rem;
+    margin-top: 2.25rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.91rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { background: var(--surface); font-weight: 600; }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.88em;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.32rem;
+    border-radius: 4px;
+  }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Visual Reference &middot; Level 1 (1.3&ndash;1.7)</div>
+  <h1>End-to-End Transformer Network Flow &amp; Tensor Dimensions</h1>
+  <div class="meta">Settings: $B = 1$ text &middot; $T = 3$ tokens (<code>"the cat sat"</code>) &middot; $n_{\text{head}} = 2$ &middot; $d_k = 2$ &middot; $d = 4$ &middot; $n_{\text{layer}} = 2$ &middot; $V = 27$</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<div class="callout">
+  <strong>Quick dimension check ($d = n_{\text{head}} \times d_k$):</strong> Because the heads split the model width $d$ evenly, choosing <code>n_head = 2</code> and <code>head_dim = 2</code> requires model width <strong><code>d = 2 &times; 2 = 4</code></strong> (a strict <code>d = 2</code> with <code>n_head = 2</code> would require <code>head_dim = 1</code>). Below uses <code>n_head = 2</code>, <code>head_dim = 2</code>, <code>d = 4</code>, and <code>n_layer = 2</code> stacked blocks so every matrix multiply lines up cleanly.
+</div>
+
+<div class="diagram-wrap">
+  <svg viewBox="0 0 800 1200" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+      </marker>
+      <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+      </marker>
+      <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+      </marker>
+    </defs>
+
+    <rect x="0" y="0" width="800" height="1200" rx="8" fill="#ffffff"/>
+
+    <!-- ==================== STAGE 1: INPUT & EMBEDDINGS ==================== -->
+    <rect x="210" y="20" width="380" height="48" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.6"/>
+    <text x="400" y="40" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a" font-family="sans-serif">1. Raw Text &rarr; Token IDs (BPE / Char Tokenizer)</text>
+    <text x="400" y="58" text-anchor="middle" font-size="11" fill="#475569" font-family="monospace">"the cat sat" &rarr; ids: (B=1, T=3)</text>
+
+    <line x1="400" y1="68" x2="400" y2="96" stroke="#334155" stroke-width="2" marker-end="url(#arr-dark)"/>
+
+    <rect x="175" y="98" width="450" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="400" y="119" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e40af" font-family="sans-serif">2. Token Embedding + Position Embedding (1.4)</text>
+    <text x="400" y="138" text-anchor="middle" font-size="11" fill="#1e3a8a" font-family="monospace">wte[ids] (27&times;4 lookup) + wpe[0,1,2] (3&times;4 lookup)</text>
+
+    <!-- Output arrow into Block -->
+    <line x1="400" y1="156" x2="400" y2="196" stroke="#334155" stroke-width="2.4" marker-end="url(#arr-dark)"/>
+    <rect x="412" y="164" width="152" height="22" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="488" y="179" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="monospace">x: (1, 3, 4)</text>
+
+    <!-- ==================== STAGE 2: TRANSFORMER BLOCK (x2) ==================== -->
+    <rect x="34" y="198" width="732" height="752" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="7,4"/>
+    <rect x="530" y="186" width="218" height="24" rx="12" fill="#0f172a"/>
+    <text x="639" y="202" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff" font-family="sans-serif">Transformer Block (&times; n_layer = 2)</text>
+
+    <!-- Left Residual Highway Rail (x = 94) -->
+    <!-- Entry split from (400, 198) to top node (400, 224) -->
+    <circle cx="400" cy="224" r="4.5" fill="#0f172a"/>
+    <!-- Residual branch 1: goes left to x=94, down to y=664, right into (+) at (400, 664) -->
+    <polyline points="400,224 94,224 94,664 380,664" fill="none" stroke="#0f172a" stroke-width="2.6" marker-end="url(#arr-dark)"/>
+    <text x="82" y="444" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="sans-serif" transform="rotate(-90, 82, 444)">Residual Highway 1: x (1, 3, 4)</text>
+
+    <!-- Branch into RMSNorm 1 -->
+    <line x1="400" y1="224" x2="400" y2="248" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+    <rect x="285" y="250" width="230" height="36" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="400" y="272" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e" font-family="sans-serif">RMSNorm 1 &rarr; (1, 3, 4)</text>
+
+    <!-- Arrow into QKV linear -->
+    <line x1="400" y1="286" x2="400" y2="312" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+    <rect x="200" y="314" width="400" height="44" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="400" y="333" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af" font-family="sans-serif">Linear QKV Projection: x @ W_qkv</text>
+    <text x="400" y="349" text-anchor="middle" font-size="10.5" fill="#1e3a8a" font-family="monospace">(1, 3, 4) @ (4, 12) &rarr; (1, 3, 12)</text>
+
+    <!-- Reshape + Split into Q, K, V -->
+    <line x1="400" y1="358" x2="400" y2="384" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+    <rect x="160" y="386" width="480" height="42" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.4"/>
+    <text x="400" y="404" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8" font-family="sans-serif">View (1, 3, 3, 2, 2) &rarr; Unbind &rarr; Transpose(1, 2)</text>
+    <text x="400" y="420" text-anchor="middle" font-size="10.5" fill="#1e40af" font-family="monospace">Q, K, V each: (B=1, n_head=2, T=3, head_dim=2)</text>
+
+    <!-- Split arrows to Head 0 (x=275) and Head 1 (x=565) -->
+    <polyline points="400,428 400,444 275,444 275,460" fill="none" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+    <polyline points="400,444 565,444 565,460" fill="none" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+
+    <!-- Head 0 Box -->
+    <rect x="145" y="462" width="260" height="92" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="275" y="481" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af" font-family="sans-serif">Head 0 (head_dim = 2)</text>
+    <text x="275" y="499" text-anchor="middle" font-size="10.2" fill="#334155" font-family="monospace">Q&#8320;@K&#8320;&#7488;/&radic;2: (3,2)@(2,3)&rarr;(3,3)</text>
+    <text x="275" y="516" text-anchor="middle" font-size="10.2" fill="#dc2626" font-family="monospace">+ causal mask &rarr; softmax (3,3)</text>
+    <text x="275" y="534" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1e40af" font-family="monospace">weights @ V&#8320;: (3,3)@(3,2)&rarr;(3,2)</text>
+
+    <!-- Head 1 Box -->
+    <rect x="435" y="462" width="260" height="92" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="565" y="481" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af" font-family="sans-serif">Head 1 (head_dim = 2)</text>
+    <text x="565" y="499" text-anchor="middle" font-size="10.2" fill="#334155" font-family="monospace">Q&#8321;@K&#8321;&#7488;/&radic;2: (3,2)@(2,3)&rarr;(3,3)</text>
+    <text x="565" y="516" text-anchor="middle" font-size="10.2" fill="#dc2626" font-family="monospace">+ causal mask &rarr; softmax (3,3)</text>
+    <text x="565" y="534" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1e40af" font-family="monospace">weights @ V&#8321;: (3,3)@(3,2)&rarr;(3,2)</text>
+
+    <!-- Merge arrows back to Concat + W_O -->
+    <polyline points="275,554 275,570 400,570 400,584" fill="none" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+    <polyline points="565,554 565,570 400,570" fill="none" stroke="#2563eb" stroke-width="1.8"/>
+
+    <rect x="190" y="586" width="420" height="44" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="400" y="605" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af" font-family="sans-serif">Concat Heads &rarr; Output Projection W_O</text>
+    <text x="400" y="621" text-anchor="middle" font-size="10.5" fill="#1e3a8a" font-family="monospace">reshape (1, 3, 4) @ W_O (4, 4) &rarr; (1, 3, 4)</text>
+
+    <!-- Arrow into Residual (+) 1 -->
+    <line x1="400" y1="630" x2="400" y2="646" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+    <circle cx="400" cy="664" r="16" fill="#eff6ff" stroke="#2563eb" stroke-width="2.2"/>
+    <text x="400" y="670" text-anchor="middle" font-size="18" font-weight="700" fill="#1e40af" font-family="sans-serif">+</text>
+    <text x="428" y="668" font-size="11" font-weight="700" fill="#0f172a" font-family="monospace">h = x + attn_out: (1, 3, 4)</text>
+
+    <!-- Down to MLP split node (400, 704) -->
+    <line x1="400" y1="680" x2="400" y2="704" stroke="#0f172a" stroke-width="2.4"/>
+    <circle cx="400" cy="704" r="4.5" fill="#0f172a"/>
+
+    <!-- Residual branch 2: left to x=94, down to y=916, right into (+) at (400, 916) -->
+    <polyline points="400,704 94,704 94,916 380,916" fill="none" stroke="#0f172a" stroke-width="2.6" marker-end="url(#arr-dark)"/>
+    <text x="82" y="810" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="sans-serif" transform="rotate(-90, 82, 810)">Residual Highway 2: h (1, 3, 4)</text>
+
+    <!-- RMSNorm 2 -->
+    <line x1="400" y1="704" x2="400" y2="726" stroke="#16a34a" stroke-width="2" marker-end="url(#arr-green)"/>
+    <rect x="285" y="728" width="230" height="36" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="400" y="750" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e" font-family="sans-serif">RMSNorm 2 &rarr; (1, 3, 4)</text>
+
+    <!-- MLP W1 + ReLU -->
+    <line x1="400" y1="764" x2="400" y2="786" stroke="#16a34a" stroke-width="2" marker-end="url(#arr-green)"/>
+    <rect x="190" y="788" width="420" height="44" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+    <text x="400" y="807" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d" font-family="sans-serif">MLP Expand (W&#8321;) + Activation (ReLU / GELU, 1.7)</text>
+    <text x="400" y="823" text-anchor="middle" font-size="10.5" fill="#166534" font-family="monospace">(1, 3, 4) @ W&#8321; (4, 16) &rarr; (1, 3, 16) &rarr; ReLU</text>
+
+    <!-- MLP W2 -->
+    <line x1="400" y1="832" x2="400" y2="852" stroke="#16a34a" stroke-width="2" marker-end="url(#arr-green)"/>
+    <rect x="210" y="854" width="380" height="36" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+    <text x="400" y="876" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d" font-family="monospace">MLP Narrow: (1, 3, 16) @ W&#8322; (16, 4) &rarr; (1, 3, 4)</text>
+
+    <!-- Arrow into Residual (+) 2 -->
+    <line x1="400" y1="890" x2="400" y2="898" stroke="#16a34a" stroke-width="2" marker-end="url(#arr-green)"/>
+    <circle cx="400" cy="916" r="16" fill="#dcfce7" stroke="#16a34a" stroke-width="2.2"/>
+    <text x="400" y="922" text-anchor="middle" font-size="18" font-weight="700" fill="#15803d" font-family="sans-serif">+</text>
+    <text x="428" y="920" font-size="11" font-weight="700" fill="#0f172a" font-family="monospace">out = h + mlp_out: (1, 3, 4)</text>
+
+    <!-- ==================== STAGE 3: OUTPUT HEAD & LOSS ==================== -->
+    <line x1="400" y1="932" x2="400" y2="974" stroke="#334155" stroke-width="2.4" marker-end="url(#arr-dark)"/>
+    <rect x="412" y="952" width="180" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="502" y="966" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a" font-family="monospace">after 2 blocks: (1, 3, 4)</text>
+
+    <rect x="260" y="976" width="280" height="36" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="400" y="998" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e" font-family="sans-serif">Final RMSNorm &rarr; (1, 3, 4)</text>
+
+    <line x1="400" y1="1012" x2="400" y2="1038" stroke="#334155" stroke-width="2" marker-end="url(#arr-dark)"/>
+    <rect x="190" y="1040" width="420" height="44" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.6"/>
+    <text x="400" y="1059" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a" font-family="sans-serif">3. LM Head (Output Projection to Vocab V = 27)</text>
+    <text x="400" y="1075" text-anchor="middle" font-size="10.5" fill="#334155" font-family="monospace">(1, 3, 4) @ W_lm (4, 27) &rarr; logits: (1, 3, 27)</text>
+
+    <line x1="400" y1="1084" x2="400" y2="1110" stroke="#334155" stroke-width="2" marker-end="url(#arr-dark)"/>
+    <rect x="175" y="1112" width="450" height="58" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+    <text x="400" y="1134" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b" font-family="sans-serif">4. Softmax &amp; Cross-Entropy Loss (1.3)</text>
+    <text x="400" y="1154" text-anchor="middle" font-size="10.8" fill="#7f1d1d" font-family="monospace">probs: (1, 3, 27) &rarr; loss: scalar () &rarr; loss.backward() (1.2)</text>
+  </svg>
+</div>
+
+<h2>Step-by-Step Tensor Shape Cheat Sheet</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Step</th>
+      <th>Operation</th>
+      <th>Weight / Table Shape</th>
+      <th>Output Tensor Shape</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Tokenization</strong></td>
+      <td><code>"the cat sat"</code> $\to$ token IDs</td>
+      <td>Fixed BPE / vocab ($V = 27$)</td>
+      <td><code>(1, 3)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Embeddings</strong></td>
+      <td><code>wte[ids] + wpe[pos]</code></td>
+      <td><code>wte: (27, 4)</code>, <code>wpe: (3, 4)</code></td>
+      <td><code>(1, 3, 4)</code></td>
+    </tr>
+    <tr>
+      <td><strong>RMSNorm 1</strong></td>
+      <td>Rescale each token's $4$ numbers</td>
+      <td>No matrix (or 4-number $\gamma$)</td>
+      <td><code>(1, 3, 4)</code></td>
+    </tr>
+    <tr>
+      <td><strong>QKV Projection</strong></td>
+      <td><code>x_norm @ W_qkv</code></td>
+      <td><code>W_qkv: (4, 12)</code> (PyTorch: <code>12&times;4</code>)</td>
+      <td><code>(1, 3, 12)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Split Heads</strong></td>
+      <td><code>.view(1, 3, 3, 2, 2).unbind(2)</code> + <code>transpose(1, 2)</code></td>
+      <td>Zero-copy reshape</td>
+      <td><code>Q, K, V</code> each <code>(1, 2, 3, 2)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Attention Scores</strong></td>
+      <td><code>(Q @ K.mT) / sqrt(2) + mask</code> $\to$ <code>softmax</code></td>
+      <td>None (computed from $Q, K$)</td>
+      <td><code>(1, 2, 3, 3)</code> ($T \times T$ per head)</td>
+    </tr>
+    <tr>
+      <td><strong>Blend Values</strong></td>
+      <td><code>weights @ V</code></td>
+      <td>None</td>
+      <td><code>(1, 2, 3, 2)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Merge &amp; $W_O$</strong></td>
+      <td><code>transpose(1, 2).reshape(1, 3, 4) @ W_o</code></td>
+      <td><code>W_o: (4, 4)</code></td>
+      <td><code>(1, 3, 4)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Residual 1</strong></td>
+      <td><code>h = x + attn_out</code></td>
+      <td>None</td>
+      <td><code>(1, 3, 4)</code></td>
+    </tr>
+    <tr>
+      <td><strong>MLP (Expand $\to$ Narrow)</strong></td>
+      <td><code>ReLU(norm(h) @ W1) @ W2</code></td>
+      <td><code>W1: (4, 16)</code>, <code>W2: (16, 4)</code></td>
+      <td><code>(1, 3, 16)</code> $\to$ <code>(1, 3, 4)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Residual 2</strong></td>
+      <td><code>out = h + mlp_out</code></td>
+      <td>None</td>
+      <td><code>(1, 3, 4)</code> (repeats $\times 2$ blocks)</td>
+    </tr>
+    <tr>
+      <td><strong>LM Head &amp; Loss</strong></td>
+      <td><code>RMSNorm(out) @ W_lm</code> $\to$ <code>F.cross_entropy</code></td>
+      <td><code>W_lm: (4, 27)</code> (often tied to <code>wte</code>)</td>
+      <td>Logits <code>(1, 3, 27)</code> $\to$ scalar loss <code>()</code></td>
+    </tr>
+  </tbody>
+</table>
+
+</body>
+</html>

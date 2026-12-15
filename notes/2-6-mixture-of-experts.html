@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.6 Mixture of Experts — Concept Notes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --code-bg: #1e293b;
+    --code-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+  }
+  .meta {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+  li { margin-bottom: 0.45rem; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .callout strong { color: var(--accent); }
+  .math-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.93rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 1.1rem 1.25rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  p code, li code, td code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  .figure figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0;
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  details[open] summary { margin-bottom: 0.75rem; }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Level 2: Training and Running Modern Models</div>
+  <h1>2.6 Mixture of Experts (MoE)</h1>
+  <div class="meta">Dec 5&ndash;6, 2026 &middot; Builds on: 1.6 The transformer block, 2.3 Scaling laws &middot; Next: 2.7 LoRA and QLoRA</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<p>In a standard <strong>dense</strong> transformer, every knob runs on every token: doubling the model's capacity doubles the compute per token during both training and inference. <strong>Mixture of Experts (MoE)</strong> decouples knowledge capacity from per-token compute by replacing each transformer block's single MLP (1.6) with $N$ parallel <strong>experts</strong> and a tiny learned <strong>router</strong> that selects only the <strong>top-$k$</strong> experts for each token. This delivers the knowledge capacity of a massive model at the speed and FLOPs of a small one—at the price of still keeping <strong>all</strong> experts in VRAM and preventing the router from collapsing onto the same few experts.</p>
+
+<h2>Key Terms</h2>
+<ul>
+  <li><strong>Dense vs. sparse model.</strong> A dense model activates $100\%$ of its parameters on every token. A sparse MoE activates only a tiny fraction (typically $3\%$ to $28\%$) per token.</li>
+  <li><strong>Expert ($E_i$).</strong> One small feed-forward network (MLP) inside a transformer layer. A layer may hold anywhere from $8$ large experts (Mixtral) to $256$ fine-grained experts (DeepSeek-V3).</li>
+  <li><strong>Router (gate, $W_r$).</strong> A tiny linear layer that scores every expert for the current token $x$, turns the scores into probabilities with softmax, keeps the top-$k$, and renormalizes them into blending weights $g_i$.</li>
+  <li><strong>Total vs. active parameters.</strong> <em>Total</em> parameters = every stored expert (sets VRAM). <em>Active</em> parameters = attention + only the top-$k$ experts run per token (sets FLOPs and decode speed).</li>
+  <li><strong>Load balancing (router collapse).</strong> Left unchecked, a few favored experts train faster and get picked even more while others sit idle. Fixed via an auxiliary <em>balance loss</em> (Switch Transformer) or <em>bias nudging</em> (DeepSeek-V3).</li>
+  <li><strong>Shared expert.</strong> An always-on expert used by every token alongside the routed top-$k$ experts, holding general knowledge so routed experts don't duplicate it.</li>
+</ul>
+
+<h2>Storing Huge Capacity Without Paying for It Every Token</h2>
+<p><strong>The problem.</strong> Scaling laws (2.3) showed that more parameters lower the loss, and MLPs hold $67\%$–$81\%$ of a transformer's parameters (1.6). Running a 600B-parameter dense MLP on every single token is brutally slow and expensive. Can a model <em>store</em> hundreds of billions of knobs while only <em>touching</em> a small slice for each token?</p>
+<p><strong>How the field got here:</strong></p>
+<ul>
+  <li><strong>Sparsely-gated MoE (Shazeer et al., 2017):</strong> Top-$k$ gating between LSTM layers with up to 131,072 experts. Proved massive capacity gains, but suffered severe self-reinforcing router collapse and complex engineering.</li>
+  <li><strong>Switch Transformer (Fedus et al., 2021):</strong> Top-$1$ routing inside transformers with a simple auxiliary load-balance loss, achieving $\approx 7\times$ faster pretraining than T5-Base at equal FLOPs per token, though large runs could be unstable.</li>
+  <li><strong>ST-MoE (Zoph et al., 2022):</strong> Added the <em>router z-loss</em> (a small penalty on huge router logits) to stop BF16 rounding errors from causing training spikes.</li>
+  <li><strong>Mixtral 8x7B (2023) &amp; DeepSeek-V3 (2024–2026):</strong> Mixtral proved open MoE weights (46.7B total / 12.9B active) could beat dense 70B models at $6\times$ faster inference. DeepSeek-V3 pushed to fine-grained routing (256 routed + 1 shared expert, only $5.5\%$ active) with bias-based load balancing that avoids fighting the main cross-entropy loss.</li>
+</ul>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 245" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="245" rx="6" fill="#ffffff"/>
+    <text x="340" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">Top-2 Mixture of Experts Layer (4 Routed Experts)</text>
+
+    <!-- Input token x -->
+    <rect x="24" y="104" width="90" height="36" rx="5" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+    <text x="69" y="126" text-anchor="middle" font-size="12" font-weight="600" fill="#0f172a" font-family="sans-serif">Token x</text>
+
+    <!-- Router box -->
+    <rect x="148" y="96" width="120" height="52" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+    <text x="208" y="118" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e" font-family="sans-serif">Router W_r</text>
+    <text x="208" y="135" text-anchor="middle" font-size="10.5" fill="#92400e" font-family="sans-serif">softmax &rarr; top-2</text>
+    <line x1="114" y1="122" x2="148" y2="122" stroke="#475569" stroke-width="1.6"/>
+
+    <!-- Experts column -->
+    <!-- E1 inactive -->
+    <rect x="330" y="38" width="136" height="34" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3" stroke-dasharray="4,3"/>
+    <text x="398" y="59" text-anchor="middle" font-size="11.5" fill="#94a3b8" font-family="sans-serif">Expert 1 (skipped)</text>
+
+    <!-- E2 active -->
+    <rect x="330" y="84" width="136" height="34" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text x="398" y="105" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d" font-family="sans-serif">Expert 2 (g = 0.269)</text>
+
+    <!-- E3 active -->
+    <rect x="330" y="130" width="136" height="34" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="398" y="151" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af" font-family="sans-serif">Expert 3 (g = 0.731)</text>
+
+    <!-- E4 inactive -->
+    <rect x="330" y="176" width="136" height="34" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3" stroke-dasharray="4,3"/>
+    <text x="398" y="197" text-anchor="middle" font-size="11.5" fill="#94a3b8" font-family="sans-serif">Expert 4 (skipped)</text>
+
+    <!-- Routing lines -->
+    <line x1="268" y1="114" x2="330" y2="101" stroke="#16a34a" stroke-width="2"/>
+    <line x1="268" y1="130" x2="330" y2="147" stroke="#2563eb" stroke-width="2.4"/>
+    <line x1="268" y1="104" x2="330" y2="55" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="3,3"/>
+    <line x1="268" y1="140" x2="330" y2="193" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="3,3"/>
+
+    <!-- Weighted sum node -->
+    <circle cx="536" cy="122" r="18" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="536" y="127" text-anchor="middle" font-size="15" font-weight="700" fill="#1e40af" font-family="sans-serif">&Sigma;</text>
+    <line x1="466" y1="101" x2="518" y2="117" stroke="#16a34a" stroke-width="2"/>
+    <line x1="466" y1="147" x2="518" y2="127" stroke="#2563eb" stroke-width="2.4"/>
+
+    <!-- Output y -->
+    <rect x="582" y="104" width="76" height="36" rx="5" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+    <text x="620" y="126" text-anchor="middle" font-size="12" font-weight="600" fill="#0f172a" font-family="sans-serif">Out y</text>
+    <line x1="554" y1="122" x2="582" y2="122" stroke="#475569" stroke-width="1.6"/>
+
+    <text x="340" y="232" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">All 4 experts sit in VRAM; only Experts 2 &amp; 3 run on this token: y = 0.731 E&#8323;(x) + 0.269 E&#8322;(x)</text>
+  </svg>
+  <figcaption>A top-$2$ MoE layer with $N = 4$ experts. Multiplying each chosen expert's output by its gate weight $g_i$ lets gradients flow back into the router $W_r$.</figcaption>
+</figure>
+
+<div class="callout">
+  <strong>Explain it to a friend:</strong> "Picture a clinic with 8 specialist doctors and a triage nurse at the front desk. Each patient only sees 2 doctors, so every visit takes 2 doctors' time instead of 8—but the clinic still pays all 8 salaries (VRAM), and the nurse has to keep the load balanced so everyone doesn't pile into the same doctor's waiting room."
+</div>
+
+<h2>How It Works</h2>
+<p>For a token vector $x \in \mathbb{R}^d$ entering an MoE layer with $N$ experts and top-$k$ routing:</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+s &= x W_r, \qquad p = \text{softmax}(s), \qquad \mathcal{T} = \text{TopK}(p, k) \\[8pt]
+g_i &= \frac{p_i}{\sum_{j \in \mathcal{T}} p_j} \quad \text{for } i \in \mathcal{T}, \qquad y = \sum_{i \in \mathcal{T}} g_i\, E_i(x) \\[8pt]
+\mathcal{L}_{\text{bal}} &= \alpha \, N \sum_{i=1}^{N} f_i \, P_i
+\end{aligned}
+$$
+</div>
+
+<p><strong>Line by line, in words:</strong></p>
+<ul>
+  <li><strong>Routing ($s, p, \mathcal{T}$):</strong> $W_r \in \mathbb{R}^{d \times N}$ produces one score per expert. Softmax turns scores into probabilities $p$; $\text{TopK}$ keeps only the $k$ highest-scoring experts.</li>
+  <li><strong>Weighted blend ($g_i, y$):</strong> Renormalize the top-$k$ probabilities so they sum to $1$, run only those $k$ experts, and blend their outputs. Multiplying by $g_i$ is essential: it is the only path for gradients to reach $W_r$ so the router learns which experts help.</li>
+  <li><strong>Switch load-balance loss ($\mathcal{L}_{\text{bal}}$):</strong> $f_i$ is the fraction of tokens in the batch dispatched to expert $i$; $P_i$ is the mean router probability assigned to expert $i$ across the batch. Because $f_i$ is a discrete count (zero slope), gradients travel through $P_i$ to lower probabilities on overloaded experts. Before multiplying by $\alpha$ (typically $0.01$), $N \sum f_i P_i$ equals $1$ when perfectly balanced and $N$ when fully collapsed onto one expert.</li>
+  <li><strong>Bias nudging (DeepSeek-V3):</strong> Instead of a strong auxiliary loss that pulls against language modeling, add a small bias $b_i$ to each expert's routing score (for top-$k$ selection only, not inside $g_i$). After every step, decrease $b_i$ by $0.001$ if expert $i$ was overloaded and increase it if underloaded.</li>
+</ul>
+
+<h3>Worked Example by Hand</h3>
+<p>Take token $x = [1,\; 2]$ and $N = 4$ experts with top-$2$ routing. The router columns are $E_1 = [0.5, 0],\; E_2 = [0, 0.5],\; E_3 = [1, 0.5],\; E_4 = [-0.5, 0]$:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+\text{Scores:}\quad s &= [1(0.5)+2(0),\; 1(0)+2(0.5),\; 1(1)+2(0.5),\; 1(-0.5)+2(0)] = [0.5,\; 1.0,\; 2.0,\; -0.5] \\[6pt]
+\text{Softmax:}\quad e^s &= [1.649,\; 2.718,\; 7.389,\; 0.607], \qquad \text{sum} = 12.363 \\
+p &= [0.133,\; 0.220,\; 0.598,\; 0.049] \\[6pt]
+\text{Top-2:}\quad \mathcal{T} &= \{E_3,\; E_2\}, \qquad g_3 = \frac{0.598}{0.598 + 0.220} = 0.731, \qquad g_2 = \frac{0.220}{0.818} = 0.269 \\[6pt]
+\text{Output:}\quad y &= 0.731\, E_3(x) + 0.269\, E_2(x)
+\end{aligned}
+$$
+</div>
+<p><strong>Balance loss check ($N = 4$):</strong> If all 4 experts receive $f_i = P_i = 0.25$, then $N \sum f_i P_i = 4 \times 4(0.25 \times 0.25) = \mathbf{1.0}$. If every token collapses onto Expert 1 ($f_1 = P_1 = 1$, rest $0$), it jumps to $4 \times (1 \times 1) = \mathbf{4.0}$.</p>
+
+<h2>The Numbers That Matter</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th>Experts / Layer ($N$)</th>
+      <th>Chosen / Token ($k$)</th>
+      <th>Total Knobs (VRAM)</th>
+      <th>Active Knobs (FLOPs)</th>
+      <th>Active Share</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Llama 2 70B (dense)</strong></td>
+      <td>$1$</td>
+      <td>$1$</td>
+      <td>$70\text{B}$</td>
+      <td>$70\text{B}$</td>
+      <td>$100\%$</td>
+    </tr>
+    <tr>
+      <td><strong>Mixtral 8x7B (Dec 2023)</strong></td>
+      <td>$8$</td>
+      <td>$2$</td>
+      <td>$46.7\text{B}$</td>
+      <td>$12.9\text{B}$</td>
+      <td>$28\%$</td>
+    </tr>
+    <tr>
+      <td><strong>DeepSeek-V3 (Dec 2024)</strong></td>
+      <td>$256 + 1\text{ shared}$</td>
+      <td>$8 + 1\text{ shared}$</td>
+      <td>$671\text{B}$</td>
+      <td>$37\text{B}$</td>
+      <td>$5.5\%$</td>
+    </tr>
+    <tr>
+      <td><strong>gpt-oss-120b (Aug 2025)</strong></td>
+      <td>$128$</td>
+      <td>$4$</td>
+      <td>$116.8\text{B}$</td>
+      <td>$5.1\text{B}$</td>
+      <td>$4.4\%$</td>
+    </tr>
+    <tr>
+      <td><strong>Kimi K2 (Jul 2025)</strong></td>
+      <td>$384 + 1\text{ shared}$</td>
+      <td>$8 + 1\text{ shared}$</td>
+      <td>$1{,}000\text{B}$</td>
+      <td>$32\text{B}$</td>
+      <td>$3.2\%$</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Sizing GPU memory by active parameters instead of total parameters.</strong> <em>Symptom:</em> instant CUDA OOM when loading Mixtral 8x7B on a 24 GB GPU because "it's only 12.9B active." <em>Cause:</em> every expert must sit in VRAM because any token can route to any expert. <em>Fix:</em> size VRAM by <em>total</em> parameters (46.7B in BF16 $\approx 93\text{ GB}$; Q4 $\approx 28\text{ GB}$); use <em>active</em> parameters only for estimating decode speed.</li>
+  <li><strong>Assuming experts specialize neatly by human topic.</strong> <em>Symptom:</em> expecting one "medical expert" and one "Python expert." <em>Cause:</em> routing analysis (Jiang et al., 2024) shows experts specialize mostly by syntax, indentation, punctuation, and token-level patterns, with neighboring tokens often reusing the same expert.</li>
+  <li><strong>Forgetting to multiply expert output by gate weight $g_i$.</strong> <em>Symptom:</em> router weights never update during training and routing stays random. <em>Cause:</em> <code>argmax</code> / <code>topk</code> indices have zero gradient; multiplying by $g_i$ is the differentiable bridge back to $W_r$. <em>Fix:</em> always weight each chosen expert output by $g_i$.</li>
+  <li><strong>Expecting a Python <code>for</code>-loop MoE to run faster than dense.</strong> <em>Symptom:</em> a naive PyTorch loop over experts runs $2\times$ slower than an equivalent dense MLP. <em>Cause:</em> kernel-launch overhead and token scattering dominate small sequential matmuls. <em>Fix:</em> use fused grouped-GEMM kernels (e.g., Megablocks, vLLM, SGLang) in production.</li>
+</ul>
+
+
+
+<h2>Minimal Code</h2>
+<p>A readable top-$k$ Mixture of Experts layer in PyTorch with Switch load-balance loss. Matches a brute-force dense-masked version to $0.0$ max error.</p>
+<pre><code>import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class MoE(nn.Module):
+    def __init__(self, d: int, hidden: int, n_experts: int = 8, k: int = 2):
+        super().__init__()
+        self.n_experts, self.k = n_experts, k
+        self.router = nn.Linear(d, n_experts, bias=False)
+        self.experts = nn.ModuleList([
+            nn.Sequential(nn.Linear(d, hidden, bias=False), nn.ReLU(), nn.Linear(hidden, d, bias=False))
+            for _ in range(n_experts)
+        ])
+
+    def forward(self, x: torch.Tensor):
+        orig_shape = x.shape
+        flat = x.reshape(-1, orig_shape[-1])                      # (M, d)
+        probs = F.softmax(self.router(flat), dim=-1)              # (M, N)
+        top_p, top_i = probs.topk(self.k, dim=-1)                 # (M, k)
+        gates = top_p / top_p.sum(dim=-1, keepdim=True)           # renormalize top-k
+
+        out = torch.zeros_like(flat)
+        for e, expert in enumerate(self.experts):
+            tok_idx, slot = (top_i == e).nonzero(as_tuple=True)
+            if tok_idx.numel() == 0:
+                continue
+            y_e = expert(flat[tok_idx])                           # run expert only on its tokens
+            out.index_add_(0, tok_idx, y_e * gates[tok_idx, slot].unsqueeze(-1))
+
+        # Switch balance loss (value = 1.0 when perfectly even, N when collapsed)
+        f = F.one_hot(top_i, self.n_experts).float().mean(dim=(0, 1))
+        P = probs.mean(dim=0)
+        bal_loss = self.n_experts * (f * P).sum()
+        return out.reshape(orig_shape), bal_loss
+
+torch.manual_seed(0)
+moe = MoE(d=16, hidden=32, n_experts=8, k=2)
+y, bal = moe(torch.randn(10, 100, 16))
+print("Output shape:", tuple(y.shape), "| Balance loss:", round(bal.item(), 3))
+# Output shape: (10, 100, 16) | Balance loss: ~1.005 (8,320 total params, 2,176 active/token)</code></pre>
+<p><strong>Key Takeaways:</strong> multiplying <code>y_e</code> by <code>gates[tok_idx, slot].unsqueeze(-1)</code> (otherwise no gradient reaches <code>self.router</code>) and adding <code>alpha * bal_loss</code> (e.g., <code>0.01 * bal</code>) to the main cross-entropy loss during training.</p>
+
+<h2>Going Deeper</h2>
+<ol>
+  <li><strong>Balance loss by hand.</strong> A 4-expert MoE sends $80\%$ of a batch to Expert 1 ($P_1 = 0.70$), $20\%$ to Expert 2 ($P_2 = 0.20$), and $0\%$ to Experts 3 and 4 ($P_3 = P_4 = 0.05$). Compute $N \sum f_i P_i$ and the weighted Switch penalty with $\alpha = 0.01$.</li>
+  <li><strong>VRAM vs. speed for Mixtral 8x7B.</strong> Mixtral has $46.7\text{B}$ total parameters and $12.9\text{B}$ active parameters. Estimate (a) total weight VRAM in BF16 ($2\text{ B/param}$) and Q4 ($\approx 0.6\text{ B/param}$), and (b) how many GB of active weights are read per generated token in each format.</li>
+  <li><strong>Test router collapse in code.</strong> In the <code>MoE</code> class above, add a large bias <code>+10.0</code> to columns 0 and 1 of <code>self.router.weight</code> so every token picks Experts 0 and 1. Verify what <code>bal_loss</code> prints when all 1,000 tokens collapse onto 2 of 8 experts.</li>
+</ol>
+
+<details>
+  <summary>Click to reveal solutions</summary>
+  <ol>
+    <li><strong>Balance loss:</strong> $4 \times (0.8 \times 0.7 + 0.2 \times 0.2 + 0 + 0) = 4 \times (0.56 + 0.04) = \mathbf{2.4}$ (vs. $1.0$ when balanced). With $\alpha = 0.01$, the auxiliary penalty added to the loss is $0.024$.</li>
+    <li><strong>Mixtral 8x7B memory vs. reads:</strong>
+      (a) Total VRAM for weights: BF16 $\approx 93.4\text{ GB}$ (needs $2\times 80\text{ GB}$ GPUs), Q4 $\approx 28.0\text{ GB}$ (fits on a 32–48 GB GPU or 36 GB Mac).
+      (b) Active weights read per token: BF16 $\approx 25.8\text{ GB}$, Q4 $\approx 7.7\text{ GB}$—giving the decode speed of a ~13B dense model.</li>
+    <li><strong>Collapse check:</strong> With all tokens split equally across 2 of 8 experts ($f_0 = f_1 = 0.5,\; P_0 \approx P_1 \approx 0.5$), $N \sum f_i P_i = 8 \times (0.25 + 0.25) = \mathbf{4.0}$ ($4\times$ the balanced minimum of $1.0$).</li>
+  </ol>
+</details>
+
+<h2>Flashcards (Anki Ready)</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Front</th>
+      <th>Back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>What does the router do for each token in a top-$k$ MoE layer?</td>
+      <td>Scores all $N$ experts, applies softmax, keeps the top $k$, renormalizes those $k$ probabilities to sum to $1$, and uses them to weight-average the chosen experts' outputs.</td>
+    </tr>
+    <tr>
+      <td>Total vs. active parameters in MoE?</td>
+      <td>Total = all stored experts (sets VRAM). Active = attention + top-$k$ experts run per token (sets compute/decode speed).</td>
+    </tr>
+    <tr>
+      <td>Why does MoE need load balancing?</td>
+      <td>Without it, favored experts train faster and get picked even more, causing router collapse while other experts sit idle.</td>
+    </tr>
+    <tr>
+      <td>Write the Switch balance loss and its value when even vs. collapsed.</td>
+      <td>$\mathcal{L}_{\text{bal}} = \alpha N \sum_{i=1}^{N} f_i P_i$. The part after $\alpha$ is $1$ when perfectly even and $N$ when every token collapses onto one expert.</td>
+    </tr>
+    <tr>
+      <td>How does DeepSeek-V3 balance experts without a big auxiliary loss?</td>
+      <td>Adds a small per-expert bias only during top-$k$ selection, nudging overloaded experts down ($-0.001$) and underloaded experts up ($+0.001$) each step, plus 1 always-on shared expert.</td>
+    </tr>
+    <tr>
+      <td>Why must each chosen expert's output be multiplied by its gate weight $g_i$?</td>
+      <td><code>topk</code> indices have zero gradient; multiplying by $g_i$ is the only path for gradients to flow back into the router weights $W_r$.</td>
+    </tr>
+    <tr>
+      <td>What is the router z-loss (ST-MoE) for?</td>
+      <td>A small penalty on large router logits so BF16 rounding errors don't flip softmax routing choices and cause training spikes.</td>
+    </tr>
+  </tbody>
+</table>
+
+</body>
+</html>

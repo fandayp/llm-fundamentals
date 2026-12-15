@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.5 KV Cache and Quantization — Concept Notes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --code-bg: #1e293b;
+    --code-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+  }
+  .meta {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+  li { margin-bottom: 0.45rem; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .callout strong { color: var(--accent); }
+  .math-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.93rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 1.1rem 1.25rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  p code, li code, td code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  .figure figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0;
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  details[open] summary { margin-bottom: 0.75rem; }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Level 2: Training and Running Modern Models</div>
+  <h1>2.5 KV Cache and Quantization</h1>
+  <div class="meta">Dec 5&ndash;6, 2026 &middot; Builds on: 1.5 Attention, 1.6 The transformer block &middot; Next: 2.6 Mixture of experts</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<p>Training a language model processes thousands of tokens in parallel and is limited by how fast the GPU can multiply numbers (<strong>compute-bound</strong>). Generating an answer one token at a time is the opposite: to produce a single next token, the GPU must stream every weight from VRAM into its compute cores, making generation limited by memory speed (<strong>memory-bandwidth-bound</strong>). Two techniques make serving modern LLMs practical on real hardware. The <strong>KV cache</strong> stores every earlier token's Keys and Values in VRAM so attention never recomputes the past. <strong>Quantization</strong> shrinks 16-bit weights down to 8-bit or 4-bit integers plus tiny per-group scales, cutting VRAM by up to $4\times$ and speeding up single-user generation by up to $4\times$.</p>
+
+<h2>Key Terms</h2>
+<ul>
+  <li><strong>Prefill vs. decode.</strong> <em>Prefill</em> processes the entire prompt at once in parallel (compute-bound, sets time-to-first-token). <em>Decode</em> generates one output token per forward pass (memory-bandwidth-bound, sets tokens per second).</li>
+  <li><strong>KV cache.</strong> Saved Key ($K$) and Value ($V$) tensors from all earlier tokens in every layer. Instead of recomputing $K$ and $V$ for the whole conversation on every new token, the model computes only the new token's $q, k, v$ and appends $k, v$ to the cache.</li>
+  <li><strong>GQA (Grouped-Query Attention).</strong> Shares one Key/Value head across several Query heads (e.g., Llama 3 8B uses 32 Query heads but only $H_{\text{kv}} = 8$ KV heads), cutting KV cache memory by $4\times$ with almost no quality loss.</li>
+  <li><strong>Quantization.</strong> Mapping continuous 16-bit floating-point weights onto a small grid of integers (such as INT8 or INT4) using a stored <em>scale</em> factor $s$, then dequantizing back on the fly during matrix multiplication.</li>
+  <li><strong>Group (block) quantization.</strong> Computing a separate scale $s$ for every small block of 32 to 128 consecutive weights so one giant outlier weight cannot ruin the precision of the whole matrix.</li>
+  <li><strong>PagedAttention.</strong> vLLM's memory allocator that splits each request's KV cache into small fixed-size pages (like virtual memory in an OS), eliminating wasted VRAM fragmentation across concurrent users.</li>
+</ul>
+
+<h2>Why Decoding Is Slow and Hungry for VRAM</h2>
+<p><strong>Problem 1: Re-reading the whole conversation.</strong> In naive autoregressive decoding, generating token 500 requires running all 500 tokens through every layer again just to rebuild the same Keys and Values for tokens 1 to 499. Because causal attention (1.5) forbids earlier tokens from looking ahead, their $K$ and $V$ vectors never change once computed. Caching them turns $O(T^2)$ redundant projection work into $O(1)$ per step—at the price of VRAM that grows linearly with context length and batch size.</p>
+<p><strong>Problem 2: Streaming gigabytes for one word.</strong> An 8B-parameter model in BF16 (2 bytes per weight) weighs $\approx 16\text{ GB}$. Generating 1 token requires reading all 16 GB from GPU memory. On an RTX 4090 (~1,008 GB/s memory bandwidth), physics caps single-stream BF16 speed at $1{,}008 / 16 \approx 63\text{ tokens/sec}$ even if the math cores took zero time. Quantizing the weights to 4 bits shrinks the read to $\approx 4.6\text{ GB}$, raising the theoretical ceiling above $215\text{ tokens/sec}$ and letting the model fit on an 8 GB laptop GPU.</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 235" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="235" rx="6" fill="#ffffff"/>
+    <!-- Left panel: KV Cache -->
+    <text x="165" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">1. KV Cache (Decode Step t)</text>
+    <text x="165" y="40" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">Reuse past K, V; compute only new token</text>
+    <!-- Cached blocks -->
+    <rect x="28" y="60" width="170" height="36" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="113" y="82" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1e40af" font-family="sans-serif">Cached K[1..t&minus;1]</text>
+    <rect x="204" y="60" width="96" height="36" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+    <text x="252" y="82" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d" font-family="sans-serif">+ new k_t</text>
+
+    <rect x="28" y="106" width="170" height="36" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="113" y="128" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1e40af" font-family="sans-serif">Cached V[1..t&minus;1]</text>
+    <rect x="204" y="106" width="96" height="36" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+    <text x="252" y="128" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d" font-family="sans-serif">+ new v_t</text>
+
+    <!-- New query -->
+    <rect x="112" y="160" width="110" height="32" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="167" y="180" text-anchor="middle" font-size="11.5" font-weight="600" fill="#92400e" font-family="sans-serif">Only new q_t</text>
+    <text x="165" y="214" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">VRAM grows linearly with sequence length T</text>
+
+    <!-- Divider -->
+    <line x1="340" y1="20" x2="340" y2="218" stroke="#e2e8f0" stroke-width="1.5"/>
+
+    <!-- Right panel: Group Quantization -->
+    <text x="510" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">2. Group INT4 Quantization</text>
+    <text x="510" y="40" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">16-bit weights &rarr; 4-bit ints + tiny scale</text>
+
+    <!-- FP16 bar -->
+    <text x="365" y="72" font-size="11" font-weight="600" fill="#334155" font-family="sans-serif">BF16 (16 bits/weight)</text>
+    <rect x="365" y="80" width="280" height="24" rx="4" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/>
+    <text x="505" y="96" text-anchor="middle" font-size="11" fill="#0f172a" font-family="sans-serif">~16.0 GB read per token (8B model)</text>
+
+    <!-- INT4 grouped bar -->
+    <text x="365" y="132" font-size="11" font-weight="600" fill="#15803d" font-family="sans-serif">INT4 Grouped (Q4_K_M, ~4.9 bits/weight)</text>
+    <rect x="365" y="140" width="84" height="24" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+    <text x="407" y="156" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d" font-family="sans-serif">~4.6 GB</text>
+    <text x="460" y="156" font-size="11" fill="#15803d" font-weight="600" font-family="sans-serif">&larr; 3.5&times; less VRAM &amp; bandwidth</text>
+
+    <!-- Outlier isolation box -->
+    <rect x="365" y="178" width="132" height="28" rx="4" fill="#fee2e2" stroke="#ef4444" stroke-width="1.2"/>
+    <text x="431" y="196" text-anchor="middle" font-size="10.5" fill="#991b1b" font-family="sans-serif">Block 1 (outlier: s=1.0)</text>
+    <rect x="505" y="178" width="140" height="28" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="575" y="196" text-anchor="middle" font-size="10.5" fill="#1e40af" font-family="sans-serif">Block 2 (normal: s=0.1)</text>
+    <text x="510" y="222" text-anchor="middle" font-size="10.5" fill="#475569" font-family="sans-serif">Small groups (32&ndash;64 weights) isolate outliers</text>
+  </svg>
+  <figcaption>Left: KV caching appends only the newest token's $k_t, v_t$ to VRAM. Right: 4-bit group quantization shrinks weight reads by ~3.5&times; while isolating outlier weights inside tiny blocks.</figcaption>
+</figure>
+
+<div class="callout">
+  <strong>Explain it to a friend:</strong> "The KV cache is keeping sticky notes for Chapters 1 through 9 so the whole book does not have to be re-read just to write one sentence in Chapter 10. Quantization is rounding recipe numbers from four decimal places to whole spoons: the cookbook is four times thinner and four times faster to flip through."
+</div>
+
+<h2>How It Works</h2>
+<p>Three equations govern serving memory and weight compression:</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+\text{KV bytes per token} &= 2 \times L \times H_{\text{kv}} \times d_k \times b \\[8pt]
+\text{Total VRAM} &\approx \text{Weights} + \big(\text{Batch} \times T \times \text{KV bytes/token}\big) + \text{Overhead} \\[8pt]
+\text{Symmetric INT4:}\quad s &= \frac{\max(|w|)}{7}, \qquad w_q = \text{clip}\!\left(\text{round}\!\left(\frac{w}{s}\right), -7, 7\right), \qquad \hat{w} = w_q \cdot s
+\end{aligned}
+$$
+</div>
+
+<p><strong>Line by line, in words:</strong></p>
+<ul>
+  <li><strong>KV bytes per token:</strong> $2$ for Keys and Values, times $L$ layers, times $H_{\text{kv}}$ KV heads per layer, times $d_k$ head dimension, times $b$ bytes per number ($b = 2$ for FP16/BF16, $b = 1$ for FP8).</li>
+  <li><strong>Total VRAM:</strong> Model weights stay constant regardless of users; the KV cache scales linearly with <em>both</em> context length $T$ and concurrent batch size. Activation buffers and CUDA context add ~1–2 GB of overhead.</li>
+  <li><strong>Symmetric INT4:</strong> Signed 4-bit integers with zero centered at $0$ use the 15 symmetric grid points $\{-7, \dots, 0, \dots, 7\}$. Dividing by the group's scale $s$ maps the largest magnitude to $7$; multiplying back by $s$ reconstructs $\hat{w}$ with at most $s/2$ rounding error per weight.</li>
+</ul>
+
+<h3>Worked Examples by Hand</h3>
+<p><strong>Example 1: Llama 3.1 8B KV cache</strong> ($L = 32$ layers, $H_{\text{kv}} = 8$ via GQA, $d_k = 128$, $b = 2$ bytes in BF16):</p>
+<div class="math-box">
+$$
+\begin{aligned}
+\text{KV bytes / token} &= 2 \times 32 \times 8 \times 128 \times 2 = 131{,}072\text{ bytes} = 128\text{ KiB/token} \\[6pt]
+\text{At } T = 8{,}192\text{ tokens:}\quad & 8{,}192 \times 128\text{ KiB} = 1{,}048{,}576\text{ KiB} = \mathbf{1.0\text{ GiB}} \\[6pt]
+\text{At } T = 131{,}072\text{ (128K) tokens:}\quad & 131{,}072 \times 128\text{ KiB} = \mathbf{16.0\text{ GiB}}
+\end{aligned}
+$$
+</div>
+<p>Notice two things: (1) without GQA ($H_{\text{kv}} = 32$), the 8K cache would be $4.0\text{ GiB}$ instead of $1.0\text{ GiB}$; (2) at 128K context, the KV cache alone equals the entire 16 GB BF16 model.</p>
+
+<p><strong>Example 2: Why one outlier ruins whole-tensor INT4.</strong> Quantize four weights $w = [0.70,\; -0.35,\; 0.12,\; 0.04]$, then change only the first weight to an outlier $7.0$:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+\text{Clean group:}\quad s &= 0.70 \,/\, 7 = 0.10 \\
+w_q &= \text{round}\big([7.0,\; -3.5,\; 1.2,\; 0.4]\big) = [7,\; -4,\; 1,\; 0] \\
+\hat{w} &= [0.70,\; -0.40,\; 0.10,\; 0.00] \qquad (\text{max error } 0.05) \\[10pt]
+\text{With outlier } 7.0:\quad s &= 7.0 \,/\, 7 = 1.0 \\
+w_q &= \text{round}\big([7.0,\; -0.35,\; 0.12,\; 0.04]\big) = [7,\; 0,\; 0,\; 0] \\
+\hat{w} &= [7.0,\; 0.0,\; 0.0,\; 0.0] \qquad (\text{every normal weight wiped to } 0!)
+\end{aligned}
+$$
+</div>
+<p>Splitting the matrix into tiny groups of 32 or 64 weights traps the outlier inside one group while every other group keeps its tight scale $s = 0.10$.</p>
+
+<h2>The Numbers That Matter</h2>
+<p>Practical quantization formats for an 8B model (such as Llama 3.1 8B or Qwen3 8B):</p>
+<table>
+  <thead>
+    <tr>
+      <th>Format</th>
+      <th>Bits / weight</th>
+      <th>8B File Size</th>
+      <th>Quality &amp; Practical Rule</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>FP16 / BF16</strong></td>
+      <td>$16.0$</td>
+      <td>$\approx 16.0\text{ GB}$</td>
+      <td>Full baseline; standard for cloud multi-GPU serving and training.</td>
+    </tr>
+    <tr>
+      <td><strong>FP8 / GGUF <code>Q8_0</code></strong></td>
+      <td>$8.0$–$8.5$</td>
+      <td>$\approx 8.0$–$8.5\text{ GB}$</td>
+      <td>Virtually lossless; default production choice on H100/H200 GPUs (FP8).</td>
+    </tr>
+    <tr>
+      <td><strong>GGUF <code>Q5_K_M</code> / <code>Q6_K</code></strong></td>
+      <td>$5.5$–$6.6$</td>
+      <td>$\approx 5.3$–$6.2\text{ GB}$</td>
+      <td><strong>Best local choice for JSON schemas, code, and medical/tool calling.</strong></td>
+    </tr>
+    <tr>
+      <td><strong>GGUF <code>Q4_K_M</code> / AWQ / NF4</strong></td>
+      <td>$4.5$–$4.9$</td>
+      <td>$\approx 4.6\text{ GB}$</td>
+      <td>Local chat default; flips the top predicted token ~1 in 12 times.</td>
+    </tr>
+    <tr>
+      <td><strong><code>Q3_K_M</code> / <code>Q2_K</code></strong></td>
+      <td>$2.6$–$3.4$</td>
+      <td>$\approx 2.9$–$3.7\text{ GB}$</td>
+      <td>Noticeable quality drop—especially fragile on $\le 8\text{B}$ models.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Budgeting VRAM for model weights only.</strong> <em>Symptom:</em> model loads cleanly, then crashes with CUDA OOM under real prompts or multiple users. <em>Cause:</em> ignoring the KV cache ($1\text{ GiB}$ per 8K sequence on Llama 3 8B; 16 users = $16\text{ GiB}$). <em>Fix:</em> budget $\text{Weights} + (\text{Batch} \times T \times \text{KV/tok}) + 1.5\text{ GB}$.</li>
+  <li><strong>Using <code>Q4_K_M</code> blindly for strict structured output or clinical tasks.</strong> <em>Symptom:</em> subtle JSON schema slips, missed negations, or wrong dosage units on small models. <em>Cause:</em> 4-bit rounding flips edge-case logits more often on 3B–8B models than on 70B models. <em>Fix:</em> use <code>Q5_K_M</code>, <code>Q6_K</code>, or <code>Q8_0</code> locally and verify with an eval harness.</li>
+  <li><strong>Breaking prefix caching with dynamic prompts.</strong> <em>Symptom:</em> time-to-first-token stays slow even when reusing a long system prompt. <em>Cause:</em> placing a changing timestamp or request ID at the very top of the prompt invalidates every downstream KV vector. <em>Fix:</em> keep static instructions and few-shot examples first, and put dynamic fields at the end.</li>
+  <li><strong>Confusing weight-only quantization with FP8 compute.</strong> <em>Symptom:</em> expecting 4-bit quantization to speed up long-prompt prefill by $4\times$. <em>Cause:</em> prefill is compute-bound, and dequantizing INT4 weights back to FP16 adds overhead; INT4 speeds up <em>decode</em> (memory-bound), whereas native FP8 tensor cores speed up both. <em>Fix:</em> match the format to the bottleneck.</li>
+</ul>
+
+
+
+<h2>Minimal Code</h2>
+<p>A working group-wise symmetric INT4 quantizer/dequantizer plus a KV cache memory calculator in PyTorch.</p>
+<pre><code>import torch
+
+def kv_cache_gib(L: int, H_kv: int, d_k: int, seq_len: int, batch: int = 1, b: int = 2) -> float:
+    return (2 * L * H_kv * d_k * seq_len * batch * b) / (1024 ** 3)
+
+def quantize_int4_group(w: torch.Tensor, group_size: int = 32):
+    orig_shape = w.shape
+    g = w.reshape(-1, group_size)
+    scale = g.abs().amax(dim=-1, keepdim=True).clamp(min=1e-8) / 7.0
+    q = torch.clamp(torch.round(g / scale), -7, 7).to(torch.int8)
+    return q, scale, orig_shape
+
+def dequantize_int4_group(q: torch.Tensor, scale: torch.Tensor, orig_shape) -> torch.Tensor:
+    return (q.float() * scale).reshape(orig_shape)
+
+# 1. Llama 3.1 8B KV cache at 8K and 128K
+print("8K GiB:  ", round(kv_cache_gib(32, 8, 128, 8192), 2))      # 1.0
+print("128K GiB:", round(kv_cache_gib(32, 8, 128, 131072), 2))    # 16.0
+
+# 2. Outlier test on 4 weights
+w = torch.tensor([0.70, -0.35, 0.12, 0.04])
+q, s, shape = quantize_int4_group(w, group_size=4)
+print("Clean recon:  ", dequantize_int4_group(q, s, shape).round(decimals=2))  # [0.7, -0.4, 0.1, 0.0]</code></pre>
+<p><strong>Key Takeaways:</strong> clamping the scale with <code>clamp(min=1e-8)</code> so an all-zero weight block never produces <code>0 / 0 = NaN</code>, and remembering the factor of <code>2</code> (one tensor for $K$, one for $V$) in the KV cache formula.</p>
+
+<h2>Going Deeper</h2>
+<ol>
+  <li><strong>Llama 3 70B KV cache by hand.</strong> Llama 3 70B has $L = 80$ layers, $H_{\text{kv}} = 8$ KV heads (GQA), and $d_k = 128$ in BF16 ($b = 2$). Calculate its KV cache size per token (in KiB), for a single 8,192-token conversation, and for a batch of 16 concurrent 8,192-token users.</li>
+  <li><strong>Bandwidth speed limit.</strong> An RTX 4090 has $1{,}008\text{ GB/s}$ of memory bandwidth; an RTX 3060 has $360\text{ GB/s}$. Ignoring KV cache reads, what is the theoretical maximum single-user decode speed (tokens/sec) for an 8B model in BF16 ($16\text{ GB}$) versus <code>Q4_K_M</code> ($4.6\text{ GB}$) on each GPU?</li>
+  <li><strong>Group size vs. outliers in code.</strong> Create 1,024 random normal weights ($\sigma = 0.5$) and set 10 random entries to $\pm 12.0$ (1% outliers). Using <code>quantize_int4_group</code>, compare the reconstruction RMSE at <code>group_size = 1024</code> (whole tensor), <code>128</code>, and <code>32</code>.</li>
+</ol>
+
+<details>
+  <summary>Click to reveal solutions</summary>
+  <ol>
+    <li><strong>Llama 3 70B KV cache:</strong> $2 \times 80 \times 8 \times 128 \times 2 = 327{,}680\text{ bytes} = 320\text{ KiB/token}$. One 8,192-token sequence takes $2.50\text{ GiB}$; 16 concurrent users take $40.0\text{ GiB}$ of VRAM for the KV cache alone.</li>
+    <li><strong>Bandwidth ceiling:</strong> On an RTX 4090: BF16 $\approx 63.0\text{ tok/s}$, <code>Q4_K_M</code> $\approx 219.1\text{ tok/s}$. On an RTX 3060: BF16 $\approx 22.5\text{ tok/s}$, <code>Q4_K_M</code> $\approx 78.3\text{ tok/s}$ (~$3.5\times$ speedup from shrinking weight reads).</li>
+    <li><strong>Outlier RMSE (seed 0):</strong> Whole tensor (1024): $\text{RMSE} = 0.422$; group size 128: $0.402$; group size 32: $0.225$—nearly cutting reconstruction error in half by confining the 10 outliers to 10 small blocks instead of contaminating all 1,024 weights.</li>
+  </ol>
+</details>
+
+<h2>Flashcards (Anki Ready)</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Front</th>
+      <th>Back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Why is LLM prefill compute-bound while decode is memory-bandwidth-bound?</td>
+      <td>Prefill multiplies large matrices across all prompt tokens at once; decode reads the entire model's weights from VRAM just to produce 1 token.</td>
+    </tr>
+    <tr>
+      <td>Write the KV cache bytes-per-token formula.</td>
+      <td>$2 \times L \times H_{\text{kv}} \times d_k \times b$ (2 for K and V, layers, KV heads, head dim, bytes per element).</td>
+    </tr>
+    <tr>
+      <td>How does Grouped-Query Attention (GQA) reduce KV cache size?</td>
+      <td>Multiple Query heads share a smaller number of Key/Value heads (e.g., 32 Q heads sharing 8 KV heads cuts KV memory by $4\times$).</td>
+    </tr>
+    <tr>
+      <td>Why does quantization use small groups (32–64 weights) instead of one scale per tensor?</td>
+      <td>A single outlier weight forces a huge scale factor that rounds normal weights to zero; small groups isolate outliers to their own block.</td>
+    </tr>
+    <tr>
+      <td>Why prefer <code>Q5_K_M</code> or <code>Q6_K</code> over <code>Q4_K_M</code> for JSON, code, or clinical notes?</td>
+      <td><code>Q4_K_M</code> flips the top predicted token ~1 in 12 times, increasing schema errors or subtle clinical mistakes on small ($\le 8\text{B}$) models.</td>
+    </tr>
+    <tr>
+      <td>What problem does vLLM's PagedAttention solve?</td>
+      <td>It allocates KV cache in non-contiguous fixed-size pages, eliminating wasted VRAM fragmentation and allowing higher concurrent batch sizes.</td>
+    </tr>
+    <tr>
+      <td>What breaks automatic prefix caching in an LLM prompt?</td>
+      <td>Putting dynamic text (like timestamps or request IDs) at the start of the prompt instead of the end, which changes all subsequent KV vectors.</td>
+    </tr>
+  </tbody>
+</table>
+
+</body>
+</html>

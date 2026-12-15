@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.1 Adam and AdamW — Concept Notes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --code-bg: #1e293b;
+    --code-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+  }
+  .meta {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+  li { margin-bottom: 0.45rem; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .callout strong { color: var(--accent); }
+  .math-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.93rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 1.1rem 1.25rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  p code, li code, td code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  .figure figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0;
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  details[open] summary { margin-bottom: 0.75rem; }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Level 2: Training and Running Modern Models</div>
+  <h1>2.1 Adam and AdamW</h1>
+  <div class="meta">Dec 5&ndash;6, 2026 &middot; Builds on: 1.1 Loss and gradient descent &middot; Next: 2.2 Normalization</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<p>An <strong>optimizer</strong> is the rule that turns each knob's slope into a step. Plain gradient descent (1.1) moves every knob by the same multiple of its slope. <strong>Adam</strong> gives every knob its own step size, worked out from that knob's recent slopes: a steady slope gets a full step, a flip-flopping one a small step, and a huge slope no bigger a step than a small one. <strong>AdamW</strong> adds <em>weight decay</em>, a small pull of every knob towards zero, kept separate from the slope step. AdamW is the default for training today's LLMs. <code>microgpt</code> uses plain Adam, with slightly shorter memories than the paper's defaults and no weight decay.</p>
+
+<h2>Key Terms</h2>
+<ul>
+  <li><strong>Optimizer.</strong> The rule that turns each knob's slope into a step. 1.1's gradient descent is the simplest one; Adam is the one most models use.</li>
+  <li><strong>SGD (stochastic gradient descent).</strong> 1.1's rule, $\text{step} = \text{learning rate} \times \text{slope}$, using the slope from a small random batch of examples (a <em>mini-batch</em>) instead of the whole dataset. <em>Stochastic</em> means random: each batch gives a slightly different slope.</li>
+  <li><strong>Running average.</strong> An average updated at every step by keeping most of the old value and mixing in a little of the new one: $\text{new} = \beta \times \text{old} + (1 - \beta) \times \text{today}$. Old values fade out gradually, so it remembers roughly the last $1 / (1 - \beta)$ steps. Also called an <em>exponential moving average</em>.</li>
+  <li><strong>Momentum.</strong> A running average of the slope itself. Steps follow the recent trend instead of each noisy slope, like a heavy ball that keeps rolling.</li>
+  <li><strong>Bias correction.</strong> A fix for running averages that start at 0, which come out too small for their first steps. Adam divides them by $1 - \beta^t$ at step $t$ to scale them back up.</li>
+  <li><strong>Weight decay.</strong> A small pull of every knob towards 0 at every step, which keeps knobs from growing large. It is the <strong>W</strong> in AdamW.</li>
+  <li><strong>Curvature.</strong> How quickly the slope changes from one point to the next: a steep, narrow valley has high curvature, a wide, flat one low curvature.</li>
+  <li><strong>Diverge.</strong> Blow up: each step overshoots more than the last, and the loss runs off towards infinity.</li>
+</ul>
+
+<h2>One Step Size for Millions of Knobs</h2>
+<p><strong>The problem.</strong> Knobs differ wildly. Some are touchy: a tiny turn changes the loss a lot. Others barely matter per turn. With one learning rate for every knob, the step must be small enough for the touchiest one, or it overshoots and training blows up. But then the lazy knobs barely move, and training crawls.</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 640 210" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="640" height="210" rx="6" fill="#ffffff"/>
+    <ellipse cx="320" cy="105" rx="280" ry="85" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+    <ellipse cx="320" cy="105" rx="200" ry="55" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+    <ellipse cx="320" cy="105" rx="115" ry="28" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="320" cy="105" r="5" fill="#0f172a"/>
+    <text x="330" y="109" font-size="12" fill="#0f172a" font-family="sans-serif">minimum</text>
+    <polyline points="75,45 110,165 155,48 200,160 245,55" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-dasharray="5,4"/>
+    <circle cx="75" cy="45" r="4.5" fill="#ef4444"/>
+    <text x="65" y="33" font-size="12" fill="#dc2626" font-family="sans-serif" font-weight="600">Plain SGD (bounces across steep walls)</text>
+    <path d="M 75,155 Q 170,115 315,105" fill="none" stroke="#2563eb" stroke-width="2.8"/>
+    <circle cx="75" cy="155" r="4.5" fill="#2563eb"/>
+    <text x="65" y="182" font-size="12" fill="#2563eb" font-family="sans-serif" font-weight="600">Adam (per-knob step size follows valley floor)</text>
+  </svg>
+  <figcaption>Intuition: with one step size for every direction, plain SGD bounces between steep walls (red); giving each direction its own step size lets Adam follow the valley smoothly (blue).</figcaption>
+</figure>
+
+<p><strong>Adam's fix:</strong> give every knob its own step size, based on how big and how consistent its recent gradients have been. The name stands for <em>adaptive moment estimation</em> (Kingma and Ba, 2014). Its variant AdamW is the default for training today's LLMs.</p>
+
+<p><strong>How the field got here</strong>, each method fixing the previous one's weakness:</p>
+<ul>
+  <li>
+    <strong>SGD (stochastic gradient descent):</strong> one step size for all knobs. Simple, but stuck with the touchy-versus-lazy dilemma.
+    <div class="math-box">
+$$
+\theta_t = \theta_{t-1} - \alpha\, g_t
+$$
+    </div>
+  </li>
+  <li>
+    <strong>Momentum:</strong> keep a running average of recent pushes, like a heavy ball that keeps rolling. It smooths out noise, but still uses one step size for all.
+    <div class="math-box">
+$$
+\begin{aligned}
+m_t &= \beta m_{t-1} + g_t \\
+\theta_t &= \theta_{t-1} - \alpha\, m_t
+\end{aligned}
+$$
+    </div>
+  </li>
+  <li>
+    <strong>AdaGrad:</strong> shrink each knob's step by how big its gradients have been so far (<em>G</em>). Every knob gets its own scale, but "so far" only grows, so eventually every step shrinks to nothing.
+    <div class="math-box">
+$$
+\begin{aligned}
+G_t &= G_{t-1} + g_t^2 \\
+\theta_t &= \theta_{t-1} - \frac{\alpha}{\sqrt{G_t} + \epsilon}\, g_t
+\end{aligned}
+$$
+    </div>
+  </li>
+  <li>
+    <strong>RMSProp:</strong> the same idea, but remember only <em>recent</em> gradient sizes, so steps stop shrinking forever.
+    <div class="math-box">
+$$
+\begin{aligned}
+v_t &= \beta v_{t-1} + (1 - \beta)\, g_t^2 \\
+\theta_t &= \theta_{t-1} - \frac{\alpha}{\sqrt{v_t} + \epsilon}\, g_t
+\end{aligned}
+$$
+    </div>
+  </li>
+  <li>
+    <strong>Adam</strong> = momentum + RMSProp + a small correction for the very first steps (plus optional weight decay).
+  </li>
+</ul>
+
+
+<div class="callout">
+  <strong>Explain it to a friend:</strong> "Training adjusts millions of dials to make a model less wrong. Adam watches each dial separately. If a dial's recent nudges all point the same way, it turns that dial confidently; if they keep flip-flopping, it turns it gently. So no dial gets pushed too hard, and none gets left behind."
+</div>
+
+<h2>How It Works</h2>
+<p><strong>Two running notes per knob.</strong> For every knob, Adam keeps two notes and updates them each step:</p>
+<ul>
+  <li><strong>Note 1, $m$ ("which way have recent pushes pointed?"):</strong> A running average of the gradient. This is the momentum part.</li>
+  <li><strong>Note 2, $v$ ("how big have recent pushes been?"):</strong> A running average of the gradient <em>squared</em>. Squaring throws away the direction ($-2$ and $2$ both become $4$), so $v$ only measures size.</li>
+</ul>
+<p><strong>What "running average" means here.</strong> Each step: $\text{new average} = 90\% \text{ of old average} + 10\% \text{ of today's value}$. Old values fade out gradually, so $m$ effectively remembers about the last 10 steps. $v$ uses $99.9\%$ and $0.1\%$, so it remembers about the last 1,000.</p>
+<p><strong>The step.</strong> Move each knob by $\hat{m}$ divided by $\sqrt{\hat{v}}$: the direction of recent pushes, divided by their typical size. If the pushes agree, $\hat{m}$ is about the same size as $\sqrt{\hat{v}}$, the ratio is about $1$, and the knob moves one full step $\alpha$. If they flip-flop, $\hat{m}$ averages toward zero while $\sqrt{\hat{v}}$ stays large, so the knob barely moves.</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+m_t &= \beta_1 m_{t-1} + (1 - \beta_1)\, g_t \\
+v_t &= \beta_2 v_{t-1} + (1 - \beta_2)\, g_t^2 \\
+\hat{m}_t &= \frac{m_t}{1 - \beta_1^{\,t}}, \qquad \hat{v}_t = \frac{v_t}{1 - \beta_2^{\,t}} \\
+\theta_t &= \theta_{t-1} - \alpha \left( \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon} + \lambda\, \theta_{t-1} \right)
+\end{aligned}
+$$
+</div>
+
+<p><strong>Line by line, in words:</strong></p>
+<ul>
+  <li><strong>$m$:</strong> $\text{new momentum} = 0.9 \times \text{old momentum} + 0.1 \times \text{today's gradient}$ ($\beta_1 = 0.9$).</li>
+  <li><strong>$v$:</strong> $\text{new size estimate} = 0.999 \times \text{old estimate} + 0.001 \times \text{today's gradient}^2$ ($\beta_2 = 0.999$).</li>
+  <li><strong>The hats ($\hat{m}, \hat{v}$):</strong> $m$ and $v$ start at zero, so in the first steps they are too small, like an average where most entries are still blank zeros. Dividing by $(1 - \beta^t)$ fixes that: at step 1, dividing $m$ by $0.1$ turns "10% of the gradient" back into the full gradient. Without this correction, early steps would be up to $6.6\times$ too big (worst at step 12).</li>
+  <li><strong>The update:</strong> move $\theta$ by $\alpha$ in the direction $\hat{m} / \sqrt{\hat{v}}$. $\epsilon$ ($10^{-8}$) prevents dividing by zero. The $\lambda\theta$ term is <strong>AdamW's weight decay</strong>: it gently shrinks every knob toward zero each step. Plain Adam doesn't have it.</li>
+</ul>
+
+<h3>Worked Example: One Knob, Three Steps ($\alpha = 0.1$)</h3>
+<table>
+  <thead>
+    <tr>
+      <th>The knob's gradients</th>
+      <th>Adam's steps</th>
+      <th>Plain SGD's steps (same $\alpha$)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>$2, 2, 2$ (consistent)</td>
+      <td>$0.1,\; 0.1,\; 0.1$</td>
+      <td>$0.2,\; 0.2,\; 0.2$</td>
+    </tr>
+    <tr>
+      <td>$2, -2, 2$ (flip-flopping)</td>
+      <td>$0.1,\; -0.005,\; 0.034$</td>
+      <td>$0.2,\; -0.2,\; 0.2$</td>
+    </tr>
+    <tr>
+      <td>$200, 200, 200$ (huge)</td>
+      <td>$0.1,\; 0.1,\; 0.1$</td>
+      <td>$20,\; 20,\; 20$</td>
+    </tr>
+  </tbody>
+</table>
+<p><strong>How to read it:</strong> Adam's step doesn't care how big the gradient is (rows 1 and 3 are identical), only how consistent it is (row 2 shrinks). SGD's step grows with the gradient, so the huge row jumps 100 times too far and blows up.</p>
+
+<p><strong>Row 2 by hand.</strong> Gradients $2, -2, 2$, starting from $m = v = 0$ and leaving out the tiny $\epsilon$. The step is $\alpha \times \hat{m} / \sqrt{\hat{v}}$:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+\text{step 1, } g = 2:\quad m &= 0.9(0) + 0.1(2) = 0.2, & v &= 0.999(0) + 0.001(2^2) = 0.004 \\
+\hat{m} &= 0.2 \,/\, (1 - 0.9) = 2, & \hat{v} &= 0.004 \,/\, (1 - 0.999) = 4 \\
+\text{step} &= 0.1 \times 2 \,/\, \sqrt{4} = 0.1 \\[8pt]
+\text{step 2, } g = -2:\quad m &= 0.9(0.2) + 0.1(-2) = -0.02, & v &= 0.999(0.004) + 0.001(2^2) = 0.007996 \\
+\hat{m} &= -0.02 \,/\, (1 - 0.9^2) = -0.105, & \hat{v} &= 0.007996 \,/\, (1 - 0.999^2) = 4 \\
+\text{step} &= 0.1 \times (-0.105) \,/\, \sqrt{4} = -0.0053 \\[8pt]
+\text{step 3, } g = 2:\quad m &= 0.9(-0.02) + 0.1(2) = 0.182, & v &= 0.999(0.007996) + 0.001(2^2) = 0.011988 \\
+\hat{m} &= 0.182 \,/\, (1 - 0.9^3) = 0.672, & \hat{v} &= 0.011988 \,/\, (1 - 0.999^3) = 4 \\
+\text{step} &= 0.1 \times 0.672 \,/\, \sqrt{4} = 0.034
+\end{aligned}
+$$
+</div>
+<p>The momentum $m$ nearly cancels when the gradient flips, while $\hat{v}$ stays at $4$ because squaring removes the sign. So the step shrinks for a gradient that keeps changing its mind, and a huge but steady gradient (row 3) still gets a step of $0.1$, because $\hat{m}$ and $\sqrt{\hat{v}}$ grow together and cancel.</p>
+
+<h2>The Numbers That Matter</h2>
+<p>The paper's defaults work well for small models. <code>microgpt</code> shortens both memories slightly; LLM pretraining (such as LLaMA) shortens $v$'s memory much more and adds weight decay, warmup, and gradient clipping.</p>
+<table>
+  <thead>
+    <tr>
+      <th>Setting</th>
+      <th>Paper default</th>
+      <th><code>microgpt</code></th>
+      <th>LLM pretraining</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Learning rate $\alpha$</strong></td>
+      <td><code>1e-3</code></td>
+      <td><code>0.01</code>, linear decay to 0</td>
+      <td><code>1.5e-4</code> to <code>3e-4</code> peak</td>
+      <td>Big models are less stable, so peak LR is tuned per model size.</td>
+    </tr>
+    <tr>
+      <td><strong>$\beta_1$</strong></td>
+      <td><code>0.9</code></td>
+      <td><code>0.85</code></td>
+      <td><code>0.9</code></td>
+      <td>~10-step momentum memory works almost everywhere.</td>
+    </tr>
+    <tr>
+      <td><strong>$\beta_2$</strong></td>
+      <td><code>0.999</code></td>
+      <td><code>0.99</code></td>
+      <td><code>0.95</code></td>
+      <td>~20-step memory lets $v$ react fast to gradient spikes from bad batches.</td>
+    </tr>
+    <tr>
+      <td><strong>$\epsilon$</strong></td>
+      <td><code>1e-8</code></td>
+      <td><code>1e-8</code></td>
+      <td><code>1e-8</code> (Llama 2: <code>1e-5</code>)</td>
+      <td>Caps step size when $v$ is tiny.</td>
+    </tr>
+    <tr>
+      <td><strong>Weight decay $\lambda$</strong></td>
+      <td>none (Adam)</td>
+      <td>none</td>
+      <td><code>0.1</code> (AdamW)</td>
+      <td>Keeps weights small without being divided by $\sqrt{\hat{v}}$.</td>
+    </tr>
+    <tr>
+      <td><strong>Schedule</strong></td>
+      <td>constant</td>
+      <td>linear to 0, no warmup</td>
+      <td>2,000 warmup, cosine to 10%</td>
+      <td>Early $v$ estimates rest on few slopes, so start gently (see 2.4).</td>
+    </tr>
+    <tr>
+      <td><strong>Gradient clipping</strong></td>
+      <td>none</td>
+      <td>none</td>
+      <td><code>1.0</code> (global L2 norm)</td>
+      <td>Guards against rare loss/gradient spikes.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Adam + L2 regularization instead of AdamW.</strong> Passing <code>weight_decay</code> to plain <code>torch.optim.Adam</code> adds $\lambda\theta$ to the gradient before dividing by $\sqrt{\hat{v}}$, so knobs with large gradients get almost no decay. Always use <code>torch.optim.AdamW</code> (Loshchilov and Hutter, 2019).</li>
+  <li><strong>Running out of VRAM when training starts.</strong> $m$ and $v$ store two extra FP32 numbers per parameter ($8\text{ bytes/param}$): <strong>56 GB</strong> for a 7B model, before weights, gradients, and activations. Use 8-bit or paged AdamW for single-GPU QLoRA fine-tuning.</li>
+  <li><strong>Expecting Adam to fix rotated valleys.</strong> Adam scales each coordinate axis independently. When steep curvature mixes parameters diagonally, coordinate-wise scaling struggles—which is why newer matrix optimizers like <strong>Muon</strong> orthogonalize updates across full weight matrices.</li>
+  <li><strong>No warmup with a high peak LR.</strong> In the first few steps, $v$ rests on only a handful of noisy gradients, risking early NaNs. Use a linear warmup (Note 2.4).</li>
+  <li><strong>Resuming without optimizer state.</strong> Loading model weights without <code>opt.state_dict()</code> resets $m$ and $v$ to zero, causing a sudden loss spike on resume.</li>
+</ul>
+
+<h2>Minimal Code</h2>
+<p>AdamW in NumPy, followed by row 2 of the worked example. Matches <code>torch.optim.AdamW</code> to within $5 \times 10^{-16}$ in float64.</p>
+<pre><code>import numpy as np
+
+class AdamW:
+    def __init__(self, params, lr=1e-3, b1=0.9, b2=0.999, eps=1e-8, wd=0.0):
+        self.p, self.lr, self.b1, self.b2, self.eps, self.wd = params, lr, b1, b2, eps, wd
+        self.m = [np.zeros_like(p) for p in params]
+        self.v = [np.zeros_like(p) for p in params]
+        self.t = 0
+
+    def step(self, grads):
+        self.t += 1
+        for p, g, m, v in zip(self.p, grads, self.m, self.v):
+            m[:] = self.b1 * m + (1 - self.b1) * g          # first moment (momentum)
+            v[:] = self.b2 * v + (1 - self.b2) * g * g      # second moment (size)
+            m_hat = m / (1 - self.b1 ** self.t)              # bias correction
+            v_hat = v / (1 - self.b2 ** self.t)
+            p -= self.lr * (m_hat / (np.sqrt(v_hat) + self.eps) + self.wd * p)
+
+opt = AdamW([np.zeros(1)], lr=0.1)
+for g in (2.0, -2.0, 2.0):
+    before = opt.p[0].copy()
+    opt.step([np.array([g])])
+    print(round(float(before[0] - opt.p[0][0]), 4))  # 0.1, then -0.0053, then 0.0336</code></pre>
+<p><strong>What is often forgotten:</strong> the two bias-correction lines (<code>1 - b1 ** t</code>) and in-place array updates (<code>m[:] = ...</code>). Rewrite the class from memory once and verify against the printout above.</p>
+
+<h2>Going Deeper</h2>
+<ol>
+  <li><strong>Row 3 by hand.</strong> Gradients $200, 200, 200$ with $\alpha = 0.1$. Work out $m, v, \hat{m}, \hat{v}$ and the step for steps 1 and 2, then check with the <code>AdamW</code> class above.</li>
+  <li><strong>Without bias correction.</strong> For a steady slope of $1$ with $\beta_1 = 0.9$ and $\beta_2 = 0.999$, how many times bigger is the uncorrected step $m / \sqrt{v}$ than the corrected one at steps 1, 12, and 1,000?</li>
+  <li><strong>Check against PyTorch.</strong> Compare the NumPy <code>AdamW</code> class against <code>torch.optim.AdamW(params, lr=0.01, betas=(0.9, 0.95), weight_decay=0.1)</code> on 5 knobs over 100 steps in float64 and float32.</li>
+</ol>
+
+<details>
+  <summary>Click to reveal solutions</summary>
+  <ol>
+    <li><strong>Row 3:</strong> Both steps come out at exact $0.1$, because $\hat{m} = 200$ and $\sqrt{\hat{v}} = \sqrt{40{,}000} = 200$, so their ratio is $1$.</li>
+    <li><strong>Bias correction ratio:</strong> $\text{ratio}(t) = \frac{1 - \beta_1^t}{\sqrt{1 - \beta_2^t}}$. At step 1: $3.16\times$; at step 12: $6.57\times$ (peak); at step 1,000: still $1.26\times$ too big.</li>
+    <li><strong>PyTorch match:</strong> Max difference is $\approx 4 \times 10^{-16}$ in float64 and $\approx 10^{-6}$ in float32 (floating-point rounding).</li>
+  </ol>
+</details>
+
+<h2>Flashcards (Anki Ready)</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Front</th>
+      <th>Back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Why does Adam divide by $\sqrt{\hat{v}}$?</td>
+      <td>To normalize each parameter's step by its typical gradient size, so the step is roughly $\alpha$ whatever the raw gradient scale.</td>
+    </tr>
+    <tr>
+      <td>What does bias correction fix, and how big is the error without it at $\beta_2 = 0.999$?</td>
+      <td>$m$ and $v$ start at zero, so early averages are too small. Without correction, early steps are up to $6.6\times$ too large (peak near step 12), still $1.26\times$ at step 1,000.</td>
+    </tr>
+    <tr>
+      <td>Adam with L2 versus AdamW?</td>
+      <td>With L2, the decay term is divided by $\sqrt{\hat{v}}$, so high-gradient weights barely decay. AdamW applies decay directly to the weights, decoupled from adaptive scaling.</td>
+    </tr>
+    <tr>
+      <td>Why do LLMs use $\beta_2 = 0.95$ instead of $0.999$?</td>
+      <td>A ~20-step memory lets $v$ track sudden gradient spikes, so one bad batch cannot cause an oversized step.</td>
+    </tr>
+    <tr>
+      <td>Optimizer-state memory for a 7B model with FP32 AdamW?</td>
+      <td>$2 \text{ states} \times 4 \text{ bytes} \times 7\text{B} = 56\text{ GB}$, on top of weights, gradients, and activations.</td>
+    </tr>
+    <tr>
+      <td>When does Adam's per-parameter scaling not help?</td>
+      <td>When curvature mixes parameters diagonally (not aligned with coordinate axes); matrix optimizers like Muon address this.</td>
+    </tr>
+  </tbody>
+</table>
+
+</body>
+</html>

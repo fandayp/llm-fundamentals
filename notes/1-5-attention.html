@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.5 Attention — Concept Notes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --code-bg: #1e293b;
+    --code-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+  }
+  .meta {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+  li { margin-bottom: 0.45rem; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .callout strong { color: var(--accent); }
+  .math-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.93rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 1.1rem 1.25rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  p code, li code, td code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  .figure figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0;
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  details[open] summary { margin-bottom: 0.75rem; }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Level 1: Foundations</div>
+  <h1>1.5 Attention</h1>
+  <div class="meta">Nov 28&ndash;29, 2026 &middot; Builds on: 1.3 Softmax and cross-entropy, 1.4 Tokens and embeddings &middot; Next: 1.6 The transformer block</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<p>After note 1.4, each token is a vector that knows only about itself and its position. <strong>Attention</strong> lets each token pull in information from whichever earlier tokens matter for the current sentence. Every token turns its vector into three new vectors—a <strong>query</strong> (what it is looking for), a <strong>key</strong> (what it contains), and a <strong>value</strong> (what it hands over if chosen)—scores its query against every earlier key via a <strong>dot product</strong>, divides by $\sqrt{d_k}$, blocks future tokens with a <strong>causal mask</strong>, turns scores into <strong>attention weights</strong> with softmax (1.3), and takes a weighted blend of the values. Running several <strong>heads</strong> in parallel lets the model track multiple patterns at once, while the $T \times T$ score table explains why long contexts are expensive.</p>
+
+<h2>Key Terms</h2>
+<ul>
+  <li><strong>Attention.</strong> A soft search over earlier tokens: each token blends their values, weighted by how well its query matches their keys. "Soft" means it never picks just one; it mixes them all, mostly the good matches.</li>
+  <li><strong>Query, key, value ($Q, K, V$).</strong> Three vectors each token makes from its own by multiplying it with three learned tables, $W_Q$, $W_K$, and $W_V$: what it is looking for, what it contains, and what it hands over if chosen. Each has $d_k$ numbers.</li>
+  <li><strong>Dot product.</strong> The match score between two vectors: multiply them number by number and add up, as in $(1.5, 0) \cdot (2, 0) = 3$. It is large when the two point the same way.</li>
+  <li><strong>Attention weights.</strong> The softmax of one token's scores: how much of each earlier token's value it takes. Each token's weights add up to $1$.</li>
+  <li><strong>Scaled dot-product attention.</strong> The standard formula, $\mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}} + M\right) V$, with all queries stacked as the rows of $Q$ and likewise $K$ and $V$; $K^\top$ is $K$ flipped so its rows become columns. Dividing by $\sqrt{d_k}$ keeps the scores from growing just because the vectors are long.</li>
+  <li><strong>Causal mask ($M$).</strong> Adds $-\infty$ to the score of every later token, so after softmax that token's weight is exactly $0$. A language model needs it because it learns by guessing the next token.</li>
+</ul>
+
+<h2>Letting Tokens Look at Each Other</h2>
+<p><strong>Each token needs information from the others.</strong> After 1.4, each token is a vector that knows only about itself and its position. To guess what comes after <code>"the cat sat on the"</code>, the model has to combine several earlier tokens, and <em>which</em> ones matter changes from sentence to sentence.</p>
+
+<p><strong>What came before, and why it fell short:</strong></p>
+<ul>
+  <li><strong>A fixed window</strong> (for example, always the previous 3 letters, like the letter model in 1.4). Simple, but blind to anything further back, and every slot in the window is treated the same whatever it contains.</li>
+  <li><strong>Recurrent networks (RNNs / LSTMs).</strong> Squeezed the entire past into one fixed-size running summary and had to process tokens one after another. Attention looks back directly and computes all positions at once.</li>
+</ul>
+
+<p><strong>Attention is a soft search.</strong> Each token turns its vector into three new ones, which <code>microgpt</code>'s walkthrough describes this way: a <em>query</em> (what the token is looking for), a <em>key</em> (what it contains), and a <em>value</em> (what it offers if selected). The token compares its query with every key, turns the match scores into weights with softmax (1.3), and takes the weighted average of the values. "Soft" means it never picks just one token: it blends them all, mostly the good matches.</p>
+
+<p><strong>Causal: no peeking ahead.</strong> A language model learns by guessing the next token, so a token may only look at itself and the tokens before it. Otherwise it could simply read the answer.</p>
+
+<div class="callout">
+  <strong>Explain it to a friend:</strong> "Each word in a sentence asks a question, like 'who is doing this?', and every earlier word holds up a label saying what it is about. The word listens most to the words whose labels best match its question and blends what they say into its own meaning. That's how 'it' can figure out it refers to 'the cat' three words back."
+</div>
+
+<h2>How It Works</h2>
+<p><strong>In words:</strong> multiply each token's vector by three learned tables to get its query, key, and value. Score every query against every key (a dot product: multiply number by number and add up), divide by the square root of their length, block out the future, apply softmax to each row, and use those weights to average the values.</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+Q &= X W_Q, \qquad K = X W_K, \qquad V = X W_V \\[6pt]
+\mathrm{Attention}(Q, K, V) &= \mathrm{softmax}\!\left(\frac{Q K^{\top}}{\sqrt{d_k}} + M\right) V \\[6pt]
+M_{ij} &= \begin{cases} 0 & \text{if } j \le i \\ -\infty & \text{if } j > i \end{cases}
+\end{aligned}
+$$
+</div>
+
+<p><strong>Line by line:</strong></p>
+<ul>
+  <li><strong>First line:</strong> $X$ holds the $T$ token vectors from 1.4, one per row. $W_Q$, $W_K$, and $W_V$ are learned knobs; each turns a token vector into a query, key, or value of $d_k$ numbers.</li>
+  <li><strong>Second line:</strong> $QK^\top$ is a $T \times T$ table of match scores: entry $(i, j)$ says how well token $i$'s query matches token $j$'s key. Dividing by $\sqrt{d_k}$ stops the scores from growing just because the vectors are long. Softmax runs along each row, so every token's weights add up to $1$. Multiplying by $V$ gives each token a weighted average of the value rows.</li>
+  <li><strong>Third line (the causal mask):</strong> $M$ adds $-\infty$ wherever $j$ is later than $i$. After softmax, $e^{-\infty} = 0$, so future tokens get exactly zero weight.</li>
+</ul>
+
+<h3>Several Heads at Once</h3>
+<p>A <em>head</em> is one complete attention: its own $W_Q$, $W_K$, and $W_V$, its own weights table, its own output. Real models run several heads side by side, and make each one smaller so the total cost stays the same: with width $d$ (the numbers per token, 1.4) and $h$ heads, each head's query, key, and value have $d_k = d / h$ numbers. <code>microgpt</code> has $d = 16$ and $4$ heads, so each head also gets $4$ numbers. Two different $4$s are easy to mix up, so the examples below use $d = 8$ with $2$ heads instead: each head works with vectors of $d_k = 4$ numbers, and each of its three tables has $8$ rows and $4$ columns. The heads' outputs, $4$ numbers each, are joined back into $8$ and mixed by one more learned table, $W_O$. Each head can learn a different job.</p>
+
+<p><strong>Why not one big head?</strong> One head makes one weights table, so each token gets one blend of the earlier tokens. Two heads make two tables, so each token gets two different blends at once—say one following the previous letter and the other the start of the name—for the same cost: $2 \times 4 = 8$ numbers either way.</p>
+
+<p><strong>How code stores the heads.</strong> Instead of two separate $8 \times 4$ tables, code keeps one $8 \times 8$ table whose columns $0$–$3$ are head $0$'s $W_Q$ and columns $4$–$7$ are head $1$'s. One big multiply followed by a slice gives exactly the numbers each head's own table would:</p>
+<pre><code>import torch
+x  = torch.randn(5, 8)           # 5 tokens, 8 numbers each
+Wq = torch.randn(8, 8)           # the 2 heads' query tables, side by side
+q_all = x @ Wq                   # (5, 8): both heads' queries at once
+q_head1     = q_all[:, 4:8]      # slice out head 1's 4 numbers
+q_head1_own = x @ Wq[:, 4:8]     # head 1's own 8 x 4 table
+print(torch.allclose(q_head1, q_head1_own))   # True</code></pre>
+<p>Nothing is shared between heads: head 1's query comes only from its own four columns. The big multiply is there only because one large multiply runs faster than four small ones, and note 1.6's code uses exactly this trick.</p>
+
+<h3>The Shapes, Step by Step</h3>
+<p>Every multiply follows one rule: a table with $a$ rows and $b$ columns times one with $b$ rows and $c$ columns gives $a$ rows and $c$ columns, so the inner sizes must match. With $5$ tokens, $d = 8$, and $2$ heads of $4$, the first six lines are one head, and the last line joins both:</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+Q &= X W_Q: & (5 \times 8)(8 \times 4) &= (5 \times 4) \\
+K &= X W_K: & (5 \times 8)(8 \times 4) &= (5 \times 4) \\
+V &= X W_V: & (5 \times 8)(8 \times 4) &= (5 \times 4) \\[8pt]
+\text{scores} &= Q K^{\top}: & (5 \times 4)(4 \times 5) &= (5 \times 5) \\
+\text{weights} &= \mathrm{softmax}(\text{scores} / \sqrt{4} + M): & &\phantom{=}\; (5 \times 5) \\
+\text{head output} &= \text{weights} \cdot V: & (5 \times 5)(5 \times 4) &= (5 \times 4) \\[8pt]
+\text{layer output} &= [\text{2 head outputs joined}]\, W_O: & (5 \times 8)(8 \times 8) &= (5 \times 8)
+\end{aligned}
+$$
+</div>
+<p>The weights table is always $\text{tokens} \times \text{tokens}$, whatever $d$ is: it says how much each token takes from each other token.</p>
+
+<h3>Worked Example by Hand</h3>
+<p>Three tokens, <code>"the cat sat"</code>, with queries, keys, and values of $2$ numbers ($d_k = 2$):</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Token</th>
+      <th>Query</th>
+      <th>Key</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>the</strong></td>
+      <td>$(1,\; 0)$</td>
+      <td>$(0,\; 1)$</td>
+      <td>$(1,\; 0)$</td>
+    </tr>
+    <tr>
+      <td><strong>cat</strong></td>
+      <td>$(0,\; 1)$</td>
+      <td>$(2,\; 0)$</td>
+      <td>$(0,\; 1)$</td>
+    </tr>
+    <tr>
+      <td><strong>sat</strong></td>
+      <td>$(1.5,\; 0)$</td>
+      <td>$(1,\; 1)$</td>
+      <td>$(1,\; 1)$</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The row for <code>"sat"</code>, which may look at all three:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+\text{score}_{\text{the}} &= 1.5\cdot 0 + 0\cdot 1 = 0 \\
+\text{score}_{\text{cat}} &= 1.5\cdot 2 + 0\cdot 0 = 3 \\
+\text{score}_{\text{sat}} &= 1.5\cdot 1 + 0\cdot 1 = 1.5 \\[6pt]
+\text{divided by } \sqrt{2} &= (0,\; 2.121,\; 1.061) \\[6pt]
+e^{\text{each}} &= (1,\; 8.342,\; 2.888), \qquad \text{total } 12.230 \\
+\text{weights} &= (1,\; 8.342,\; 2.888) \,/\, 12.230 = (0.082,\; 0.682,\; 0.236) \\[6pt]
+\text{output} &= 0.082\cdot(1,\, 0) + 0.682\cdot(0,\, 1) + 0.236\cdot(1,\, 1) \\
+&= (0.082 + 0.236,\;\; 0.682 + 0.236) = (\mathbf{0.318},\; \mathbf{0.918})
+\end{aligned}
+$$
+</div>
+<p><code>"sat"</code> ends up mostly carrying <code>"cat"</code>'s value, because its query matched <code>"cat"</code>'s key best. The full weight table (<code>—</code> means masked):</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Query from $\downarrow$ / Key of $\rightarrow$</th>
+      <th>the</th>
+      <th>cat</th>
+      <th>sat</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>the</strong></td>
+      <td>$1$</td>
+      <td>—</td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td><strong>cat</strong></td>
+      <td>$0.670$</td>
+      <td>$0.330$</td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td><strong>sat</strong></td>
+      <td>$0.082$</td>
+      <td>$0.682$</td>
+      <td>$0.236$</td>
+    </tr>
+  </tbody>
+</table>
+<p><code>"the"</code> can only see itself, so its weight is $1$ whatever the scores are.</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 220" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="220" rx="6" fill="#ffffff"/>
+    <!-- Left panel: 3x3 Causal Weight Matrix -->
+    <text x="175" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">1. Causal Weight Table ("the cat sat")</text>
+
+    <!-- Column headers -->
+    <text x="120" y="48" text-anchor="middle" font-size="11" font-weight="700" fill="#475569" font-family="sans-serif">the</text>
+    <text x="185" y="48" text-anchor="middle" font-size="11" font-weight="700" fill="#475569" font-family="sans-serif">cat</text>
+    <text x="250" y="48" text-anchor="middle" font-size="11" font-weight="700" fill="#475569" font-family="sans-serif">sat</text>
+
+    <!-- Row 0: the -->
+    <text x="72" y="79" text-anchor="end" font-size="11" font-weight="700" fill="#475569" font-family="sans-serif">the</text>
+    <rect x="88" y="56" width="64" height="36" rx="4" fill="#2563eb"/>
+    <text x="120" y="79" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff" font-family="monospace">1.000</text>
+    <rect x="153" y="56" width="64" height="36" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="3,2"/>
+    <text x="185" y="79" text-anchor="middle" font-size="11" fill="#94a3b8" font-family="monospace">&mdash;</text>
+    <rect x="218" y="56" width="64" height="36" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="3,2"/>
+    <text x="250" y="79" text-anchor="middle" font-size="11" fill="#94a3b8" font-family="monospace">&mdash;</text>
+
+    <!-- Row 1: cat -->
+    <text x="72" y="121" text-anchor="end" font-size="11" font-weight="700" fill="#475569" font-family="sans-serif">cat</text>
+    <rect x="88" y="98" width="64" height="36" rx="4" fill="#60a5fa"/>
+    <text x="120" y="121" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff" font-family="monospace">0.670</text>
+    <rect x="153" y="98" width="64" height="36" rx="4" fill="#bfdbfe"/>
+    <text x="185" y="121" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a" font-family="monospace">0.330</text>
+    <rect x="218" y="98" width="64" height="36" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="3,2"/>
+    <text x="250" y="121" text-anchor="middle" font-size="11" fill="#94a3b8" font-family="monospace">&mdash;</text>
+
+    <!-- Row 2: sat -->
+    <text x="72" y="163" text-anchor="end" font-size="11" font-weight="700" fill="#1d4ed8" font-family="sans-serif">sat</text>
+    <rect x="88" y="140" width="64" height="36" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="120" y="163" text-anchor="middle" font-size="11" font-weight="600" fill="#1e3a8a" font-family="monospace">0.082</text>
+    <rect x="153" y="140" width="64" height="36" rx="4" fill="#3b82f6"/>
+    <text x="185" y="163" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff" font-family="monospace">0.682</text>
+    <rect x="218" y="140" width="64" height="36" rx="4" fill="#dbeafe" stroke="#93c5fd"/>
+    <text x="250" y="163" text-anchor="middle" font-size="11" font-weight="600" fill="#1e3a8a" font-family="monospace">0.236</text>
+
+    <text x="175" y="200" text-anchor="middle" font-size="10.5" fill="#475569" font-family="sans-serif">Dashed cells: masked (&minus;&infin; &rarr; 0)</text>
+
+    <!-- Divider -->
+    <line x1="322" y1="18" x2="322" y2="205" stroke="#e2e8f0" stroke-width="1.5"/>
+
+    <!-- Right panel: "sat" value blend -->
+    <text x="500" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">2. How "sat" Blends the Values</text>
+
+    <rect x="348" y="48" width="212" height="34" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+    <text x="454" y="69" text-anchor="middle" font-size="11" font-family="monospace" fill="#1e3a8a">0.082 &times; V_the (1, 0)</text>
+
+    <rect x="348" y="92" width="212" height="34" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="454" y="113" text-anchor="middle" font-size="11" font-weight="700" font-family="monospace" fill="#1e40af">0.682 &times; V_cat (0, 1)</text>
+
+    <rect x="348" y="136" width="212" height="34" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+    <text x="454" y="157" text-anchor="middle" font-size="11" font-family="monospace" fill="#1e3a8a">0.236 &times; V_sat (1, 1)</text>
+
+    <!-- Sum box -->
+    <line x1="560" y1="65" x2="582" y2="109" stroke="#64748b" stroke-width="1.4"/>
+    <line x1="560" y1="109" x2="582" y2="109" stroke="#2563eb" stroke-width="2"/>
+    <line x1="560" y1="153" x2="582" y2="109" stroke="#64748b" stroke-width="1.4"/>
+
+    <rect x="582" y="84" width="84" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+    <text x="624" y="105" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d" font-family="sans-serif">out_sat</text>
+    <text x="624" y="123" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d" font-family="monospace">(0.318,0.918)</text>
+
+    <text x="500" y="200" text-anchor="middle" font-size="10.5" fill="#475569" font-family="sans-serif">Q and K pick the weights; V supplies what gets blended</text>
+  </svg>
+  <figcaption>The worked example's causal weight table (left) and the weighted blend of values for <code>"sat"</code> (right).</figcaption>
+</figure>
+
+<h3>What the Value Is For (and Why Keys &amp; Values Are Separate)</h3>
+<p>Attention works like a soft dictionary lookup. A Python <code>dict</code> finds the one key that matches exactly and returns its value; attention scores the query against the key of every token it may see, itself included, and returns a blend of all their values, weighted by those scores. So the query and the keys only decide <em>how much</em> to take from each token, and the values are <em>what</em> gets taken. Relevance never removes a token from the blend: a poor match gets a small weight but never exactly zero. Only the causal mask gives exactly zero, and only to later tokens.</p>
+
+<p>The example shows the split. Change only <code>cat</code>'s value to $(5, 5)$. The weights for <code>"sat"</code> stay the same, because the queries and keys didn't change, but the output moves:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+\text{before} &= 0.082\cdot(1,\, 0) + 0.682\cdot(0,\, 1) + 0.236\cdot(1,\, 1) = (0.318,\; 0.918) \\
+\text{after} &= 0.082\cdot(1,\, 0) + 0.682\cdot(5,\, 5) + 0.236\cdot(1,\, 1) = (3.728,\; 3.647)
+\end{aligned}
+$$
+</div>
+<p>The first two output rows also equal the first two weight rows, $(1, 0)$ and $(0.670, 0.330)$, because the values of <code>"the"</code> and <code>"cat"</code> are $(1, 0)$ and $(0, 1)$, so blending them just copies each weight into its own slot: $\text{output}_{\text{cat}} = 0.670\cdot(1, 0) + 0.330\cdot(0, 1) = (0.670, 0.330)$.</p>
+
+<p><strong>Why keys and values are separate vectors.</strong> The reason a token is worth looking at is often different from what it should pass on. In <code>"the cat sat"</code>, the key of <code>"cat"</code> can signal "subject here", so a verb searching for its subject finds it. Its value can carry what <code>"cat"</code> means (an animal, small, furry), and that's what <code>"sat"</code> absorbs. With one shared vector, a token would have to use the same numbers both to be found and to describe itself. After attention, the blended values go through $W_O$ and are added to the vector of the token that was looking (1.6), so a value is what one token writes into another.</p>
+
+<h2>See It Happen: What Heads Learn &amp; What Attention Costs</h2>
+<p><strong>A head that learned to look one step back:</strong> A 1-layer model with $4$ heads, built like <code>microgpt</code> but with $32$ numbers per token ($14{,}880$ knobs), was trained for $6{,}000$ steps on the same $32{,}033$ names. Nobody told it what to do, yet head $2$ learned to look mostly at the letter just before the current one. On <code>"isabella"</code> it put an average of <strong>$69\%$</strong> of its weight there ($45\%$ to $99\%$ depending on the position), against about $23\%$ if it spread its weight evenly. The other three heads mix several positions, including the start marker.</p>
+
+<p><strong>What attention costs ($T \times T$):</strong> Every token scores against every earlier token, so the score table has $T \times T$ entries. Timed in PyTorch on CPU (one causal head, $d_k = 64$, 32-bit floats, building the full score table in memory—$268\text{ MB}$ at $8{,}192$ tokens): going from $256$ to $8{,}192$ tokens ($32\times$ longer) took about <strong>$3{,}000\times$ longer</strong>, even worse than the $1{,}024\times$ ($32^2$) the arithmetic predicts, because shuffling a huge score table through memory costs time too. This is why long context windows are expensive, and why <strong>FlashAttention</strong> computes the same result in small tiles without ever storing the whole table, keeping memory linear in length (Dao et al., 2022).</p>
+
+<h2>The Numbers That Matter</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Setting / Metric</th>
+      <th>What It Controls</th>
+      <th>Rule of Thumb / Values</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Heads ($h$) &amp; head size ($d_k$)</strong></td>
+      <td>Parallel blends and per-head width ($h \cdot d_k = d$)</td>
+      <td><code>microgpt</code>: $d = 16, h = 4, d_k = 4$. Original Transformer: $d = 512, h = 8, d_k = 64$. Llama 3 8B: $d = 4{,}096, h = 32, d_k = 128$.</td>
+    </tr>
+    <tr>
+      <td><strong>Scaling divisor ($\sqrt{d_k}$)</strong></td>
+      <td>Prevents dot products from saturating softmax</td>
+      <td>Without $\div \sqrt{64} = 8$, random 64-dim dot products give a mean max weight of $\approx 0.85$ (almost one-hot); with scaling, $\approx 0.25$.</td>
+    </tr>
+    <tr>
+      <td><strong>Score table ($T \times T$)</strong></td>
+      <td>Quadratic cost of naive attention</td>
+      <td>At $T = 8{,}192$ in FP32, one head's score table alone is $268\text{ MB}$. FlashAttention tiles it so memory grows linearly with $T$.</td>
+    </tr>
+    <tr>
+      <td><strong>KV cache (2.5)</strong></td>
+      <td>Avoids recomputing past $K, V$ during generation</td>
+      <td>Each new token appends its own $k, v$ and attends to cached past keys and values; managing this cache is a core job of serving engines like vLLM.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Using <code>k=0</code> instead of <code>k=1</code> in <code>np.triu</code>.</strong> <code>k=1</code> blocks positions strictly after the current one; <code>k=0</code> also blocks the token itself and gives <code>NaN</code> on the first row.</li>
+  <li><strong>Forgetting the causal mask during training.</strong> A token can read later tokens (the very answer it is being trained to predict), making training loss look great while generation collapses.</li>
+  <li><strong>Letting padding in.</strong> Outputs change depending on how much padding a batch has. When sequences of different lengths are padded to the same size with filler tokens, real tokens can attend to the filler. Pass a padding mask (the <code>attention_mask</code> most libraries take) as well as the causal mask.</li>
+  <li><strong>Forgetting to divide by $\sqrt{d_k}$.</strong> Larger head dimensions produce larger dot products, pushing softmax into near one-hot weights with tiny gradients.</li>
+</ul>
+
+
+
+<h2>Minimal Code</h2>
+<p>One causal attention head in NumPy. Run on the worked example, it prints the weight table from How It Works and the output $(0.318,\; 0.918)$ for <code>"sat"</code>. Checked against PyTorch's <code>F.scaled_dot_product_attention</code> with <code>is_causal=True</code>: same outputs to within $10^{-15}$.</p>
+<pre><code>import numpy as np
+
+def softmax(s):
+    e = np.exp(s - s.max(axis=-1, keepdims=True))
+    return e / e.sum(axis=-1, keepdims=True)
+
+def causal_attention(Q, K, V):
+    T, d = Q.shape
+    scores = Q @ K.T / np.sqrt(d)                  # how well each query matches each key
+    future = np.triu(np.ones((T, T)), k=1) == 1    # True above the diagonal = later tokens
+    scores[future] = -np.inf                       # forbid looking ahead
+    weights = softmax(scores)                      # each row adds up to 1
+    return weights @ V, weights                    # blend the values
+
+# three tokens "the", "cat", "sat"; 2 numbers per query, key and value
+Q = np.array([[1.0, 0.0], [0.0, 1.0], [1.5, 0.0]])
+K = np.array([[0.0, 1.0], [2.0, 0.0], [1.0, 1.0]])
+V = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+out, w = causal_attention(Q, K, V)
+print(w.round(3))      # [[1.    0.    0.   ] [0.67  0.33  0.   ] [0.082 0.682 0.236]]
+print(out.round(3))    # [[1.    0.   ] [0.67  0.33 ] [0.318 0.918]]</code></pre>
+<p><strong>Key Takeaways:</strong> <code>k=1</code> in <code>np.triu</code>. It blocks positions strictly after the current one; <code>k=0</code> would also block the token itself and give <code>NaN</code> on the first row.</p>
+
+<h2>Going Deeper</h2>
+<ol>
+  <li><strong>Redo the worked example by hand,</strong> then run the code and check every number in the weight table.</li>
+  <li><strong>Remove the mask.</strong> What does <code>"the"</code> attend to now, and why would that be cheating in a language model?</li>
+  <li><strong>Why the square root?</strong> Take the place of one token looking back at $16$ earlier tokens, with made-up vectors instead of trained ones: a query <code>q = np.random.randn(64)</code> and keys <code>K = np.random.randn(16, 64)</code>, one row per earlier token. Compute the $16$ scores <code>K @ q</code>, apply softmax, and note the biggest weight: near $1$ means attention picked a single token, near $1/16$ means it spread its weight evenly. Do it once on the raw scores and once on the scores divided by $\sqrt{64} = 8$, and average the biggest weight over $2{,}000$ tries.</li>
+</ol>
+
+<details>
+  <summary>Click to reveal solutions</summary>
+  <ol>
+    <li><strong>By-hand check:</strong> Row 0 (<code>the</code>) $= [1, 0, 0]$, row 1 (<code>cat</code>) $= [0.670, 0.330, 0]$, row 2 (<code>sat</code>) $= [0.082, 0.682, 0.236]$; outputs $= (1, 0)$, $(0.670, 0.330)$, and $(0.318, 0.918)$.</li>
+    <li><strong>Without the mask:</strong> Weights for <code>"the"</code> become $0.140 / 0.576 / 0.284$ and output $(0.424,\; 0.860)$: <code>"the"</code> now borrows mostly from <code>"cat"</code>, a word that comes after it, so during training it could read the very token it's supposed to predict.</li>
+    <li><strong>Why $\sqrt{64} = 8$:</strong> About $0.25$ with the scaling and $0.85$ without: without it, softmax nearly picks a single key.</li>
+  </ol>
+</details>
+
+<h2>Flashcards (Anki Ready)</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Front</th>
+      <th>Back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>What problem does attention solve?</td>
+      <td>Each token's vector knows only about itself; attention lets it pull in information from whichever earlier tokens matter for this sentence.</td>
+    </tr>
+    <tr>
+      <td>What did attention replace, and why?</td>
+      <td>Recurrent networks squeezed everything into one fixed-size running summary and had to process tokens one after another. Attention looks back directly and computes all positions at once.</td>
+    </tr>
+    <tr>
+      <td>What are the query, key, and value?</td>
+      <td>Three versions of each token's vector, made fresh for every input by multiplying it with three learned tables: what it's looking for, what it contains, and what it hands over if chosen.</td>
+    </tr>
+    <tr>
+      <td>Write scaled dot-product attention.</td>
+      <td>$\mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}} + M\right) V$, where $M$ puts $-\infty$ on future positions.</td>
+    </tr>
+    <tr>
+      <td>Why divide by $\sqrt{d_k}$?</td>
+      <td>Dot products of longer vectors are larger, which makes softmax nearly all-or-nothing with tiny slopes. Scaling keeps the weights soft.</td>
+    </tr>
+    <tr>
+      <td>What does the causal mask do, and why does a language model need it?</td>
+      <td>It gives every later token zero weight, so a token can't see the answer it is being trained to predict.</td>
+    </tr>
+    <tr>
+      <td>Why does attention get expensive for long inputs?</td>
+      <td>Every token scores against every earlier token: a $T \times T$ table per head per layer, so doubling the length roughly quadruples the work.</td>
+    </tr>
+    <tr>
+      <td>What does the value do that the query and key don't?</td>
+      <td>The query and keys decide how much to take from each token the current one can see; the values are what gets taken and blended. Change a value and the weights stay the same, but the output changes.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Sources</h2>
+<ul>
+  <li>Bahdanau, Cho, Bengio (2014). <em>Neural Machine Translation by Jointly Learning to Align and Translate</em> (the fixed-length bottleneck and the first attention).</li>
+  <li>Vaswani et al. (2017). <em>Attention Is All You Need</em> (scaled dot-product attention, the $\sqrt{d_k}$ reason, 8 heads of 64).</li>
+  <li>Dao et al. (2022). <em>FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</em> (quadratic cost, tiling, memory linear in length).</li>
+  <li>Karpathy (2026). <code>microgpt</code> walkthrough (query/key/value wording, 4 heads, key/value list instead of a mask).</li>
+</ul>
+
+</body>
+</html>

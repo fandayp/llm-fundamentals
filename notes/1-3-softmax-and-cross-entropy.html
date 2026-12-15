@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.3 Softmax and Cross-Entropy — Concept Notes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --code-bg: #1e293b;
+    --code-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+  }
+  .meta {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+  li { margin-bottom: 0.45rem; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .callout strong { color: var(--accent); }
+  .math-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.93rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 1.1rem 1.25rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  p code, li code, td code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  .figure figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0;
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  details[open] summary { margin-bottom: 0.75rem; }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Level 1: Foundations</div>
+  <h1>1.3 Softmax and Cross-Entropy</h1>
+  <div class="meta">Nov 28&ndash;29, 2026 &middot; Builds on: 1.1 Loss and gradient descent, 1.2 Backpropagation &middot; Next: 1.4 Tokens and embeddings</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<p>A language model ends every step with a guess among thousands of possible next tokens (word pieces). It gives each one a raw score, a <strong>logit</strong>. <strong>Softmax</strong> turns those scores into <strong>probabilities</strong> that are all positive and add up to $1$. <strong>Cross-entropy</strong> then grades the guess by looking only at the probability given to the right answer: the loss is minus its logarithm, so $100\%$ costs nothing and a confident miss costs a lot. Its slope for each score is simply that score's probability minus the truth ($1$ for the right token, $0$ for the rest), which stays large exactly when the model is badly wrong, unlike the squared error from 1.1. When the model writes text, a <strong>temperature</strong> divides the scores first, to make the choice bolder or safer.</p>
+
+<h2>Key Terms</h2>
+<ul>
+  <li><strong>Logit ($z_i$).</strong> The raw, unnormalized score the model outputs for token $i$ in its vocabulary—any number, positive or negative, that doesn't add up to anything in particular.</li>
+  <li><strong>Softmax.</strong> Turns scores into a probability distribution: raise $e$ (about $2.718$) to the power of each score, then divide by the total. Formally, $p_i = \frac{e^{z_i}}{\sum_j e^{z_j}}$.</li>
+  <li><strong>Natural logarithm ($\log$).</strong> The reverse of raising $e$ to a power: $\log(e^a) = a$. So $\log 1 = 0$, and the log of a number below $1$ is negative, heading to $-\infty$ as the number heads to $0$.</li>
+  <li><strong>Cross-entropy.</strong> The loss for a choice among options: minus the log of the probability given to the right answer $y$, written $L = -\log p_y$. It is $0$ when that probability is $1$ and has no ceiling as it heads to $0$.</li>
+  <li><strong>One-hot target.</strong> The right answer written as a list: $1$ for the right token, $0$ for every other. Cross-entropy's slope for each score is $p_i - \text{one-hot}_i$.</li>
+  <li><strong>Temperature ($T$).</strong> A number $T$ that divides the scores before softmax when the model generates text and draws its next token at random from the probabilities. Below $1$ sharpens the choice toward the top token; above $1$ flattens it.</li>
+  <li><strong>Perplexity.</strong> The loss turned back into a count of options, $e^{\text{loss}}$: how many equally likely choices the model is torn between.</li>
+  <li><strong>Overflow.</strong> A number too big for the computer to store, which becomes infinity. $e$ raised to a large score overflows, which is why safe code subtracts the largest score first.</li>
+</ul>
+
+<h2>Turning Scores into a Guess, and Grading It</h2>
+<p><strong>A language model's last step is a guess among many choices.</strong> At each position in the text, the model guesses the next <em>token</em> (a word or a piece of a word; note 1.4). It doesn't output one answer. It outputs one raw score for every token in its <em>vocabulary</em>, the full list of tokens it knows. <code>microgpt</code>'s vocabulary has $27$: the letters <code>a</code> to <code>z</code> plus one start/end marker. These raw scores are called <em>logits</em>.</p>
+
+<p><strong>Softmax turns scores into probabilities.</strong> Probabilities must all be positive and add up to $1$. Softmax gets there in two moves: raise $e$ (about $2.718$) to the power of each score, which makes everything positive and keeps the order, then divide each by the total. A side effect worth remembering: a score that is $1$ higher becomes about $2.7$ times more likely.</p>
+
+<p><strong>Cross-entropy: the "how wrong" score for a guess among choices.</strong> Look only at the probability the model gave to the right answer, take its logarithm, and flip the sign. $100\%$ gives a loss of $0$; $50\%$ gives $0.69$; $1\%$ gives $4.6$. Being confidently wrong is punished hard, and there is no ceiling.</p>
+
+<div class="callout">
+  <strong>Explain it to a friend:</strong> "The model gives every possible next word a score. Softmax turns those scores into percentages that add up to $100$. To grade the guess, only the percentage it gave the right word counts: high means a small penalty, low means a big one. Training pushes that percentage up, one example at a time."
+</div>
+
+<h2>How It Works</h2>
+<p><strong>In words:</strong> probability of a token $= e$ to the power of its score $\div$ the sum of $e$ to the power of every score. Loss $=$ minus the log of the right token's probability. Slope for each score $=$ its probability $-$ the truth ($1$ for the right token, $0$ for the rest).</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+p_i &= \frac{e^{z_i}}{\sum_{j=1}^{V} e^{z_j}} = \frac{e^{z_i - m}}{\sum_{j=1}^{V} e^{z_j - m}}, \qquad m = \max_j z_j \\[8pt]
+L &= -\log p_y = \log\!\left(\sum_{j=1}^{V} e^{z_j - m}\right) - (z_y - m) \\[8pt]
+\frac{\partial L}{\partial z_i} &= p_i - \mathbb{1}[i = y]
+\end{aligned}
+$$
+</div>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 230" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="230" rx="6" fill="#ffffff"/>
+    <!-- Panel 1: Exact e^x curve from -3 to 2 -->
+    <text x="170" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">1. Safe Shift: e&#739; for x &isin; [&minus;3, 2]</text>
+    <!-- Safe shaded region x <= 0 (x_svg from 50 to 194) -->
+    <rect x="50" y="42" width="144" height="136" fill="#dcfce7" opacity="0.55"/>
+    <text x="122" y="58" text-anchor="middle" font-size="10.5" font-weight="600" fill="#15803d" font-family="sans-serif">safe zone: x &le; 0, e&#739; &le; 1</text>
+
+    <!-- Axes -->
+    <line x1="50" y1="178" x2="296" y2="178" stroke="#475569" stroke-width="1.4"/>
+    <line x1="194" y1="42" x2="194" y2="184" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3,3"/>
+    <text x="50" y="194" text-anchor="middle" font-size="10" fill="#475569" font-family="sans-serif">&minus;3</text>
+    <text x="194" y="194" text-anchor="middle" font-size="10" font-weight="700" fill="#15803d" font-family="sans-serif">0</text>
+    <text x="290" y="194" text-anchor="middle" font-size="10" fill="#475569" font-family="sans-serif">+2</text>
+
+    <!-- Exact e^x polyline -->
+    <polyline points="50.0,177.1 54.8,177.0 59.6,176.9 64.4,176.8 69.2,176.7 74.0,176.6 78.8,176.4 83.6,176.3 88.4,176.1 93.2,175.9 98.0,175.7 102.8,175.4 107.6,175.1 112.4,174.8 117.2,174.5 122.0,174.1 126.8,173.7 131.6,173.3 136.4,172.8 141.2,172.2 146.0,171.6 150.8,171.0 155.6,170.2 160.4,169.4 165.2,168.5 170.0,167.5 174.8,166.4 179.6,165.2 184.4,163.8 189.2,162.3 194.0,160.7 198.8,158.8 203.6,156.8 208.4,154.6 213.2,152.1 218.0,149.4 222.8,146.4 227.6,143.1 232.4,139.4 237.2,135.4 242.0,130.9 246.8,125.9 251.6,120.5 256.4,114.4 261.2,107.7 266.0,100.3 270.8,92.1 275.6,83.1 280.4,73.1 285.2,62.1 290.0,49.9" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round"/>
+
+    <!-- Shifted worked example dots on curve: cat=0, dog=-1, car=-1.9 -->
+    <circle cx="194.0" cy="160.7" r="4.2" fill="#16a34a"/>
+    <text x="202" y="158" font-size="10" font-weight="700" fill="#15803d" font-family="sans-serif">cat (0, 1.0)</text>
+    <circle cx="146.0" cy="171.6" r="3.8" fill="#2563eb"/>
+    <text x="146" y="162" text-anchor="middle" font-size="9.5" fill="#1d4ed8" font-family="sans-serif">dog (&minus;1)</text>
+    <circle cx="102.8" cy="175.4" r="3.8" fill="#2563eb"/>
+    <text x="96" y="166" text-anchor="end" font-size="9.5" fill="#1d4ed8" font-family="sans-serif">car (&minus;1.9)</text>
+
+    <text x="170" y="214" text-anchor="middle" font-size="10.5" fill="#475569" font-family="sans-serif">Subtracting max(z) moves all scores into x &le; 0</text>
+
+    <!-- Divider -->
+    <line x1="336" y1="18" x2="336" y2="215" stroke="#e2e8f0" stroke-width="1.5"/>
+
+    <!-- Panel 2: Worked example pipeline -->
+    <text x="508" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">2. Worked Example (Truth: cat)</text>
+
+    <rect x="366" y="38" width="284" height="34" rx="5" fill="#f1f5f9" stroke="#475569" stroke-width="1.3"/>
+    <text x="508" y="59" text-anchor="middle" font-size="11" font-family="monospace" fill="#0f172a">z = [2.0, 1.0, 0.1] &rarr; shift &minus;2.0</text>
+
+    <line x1="508" y1="72" x2="508" y2="83" stroke="#2563eb" stroke-width="1.6"/>
+    <rect x="366" y="83" width="284" height="34" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.4"/>
+    <text x="508" y="104" text-anchor="middle" font-size="11" font-family="monospace" fill="#1e40af">p = [0.659, 0.242, 0.099]</text>
+
+    <line x1="508" y1="117" x2="508" y2="128" stroke="#2563eb" stroke-width="1.6"/>
+    <rect x="366" y="128" width="284" height="34" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/>
+    <text x="508" y="149" text-anchor="middle" font-size="11" font-weight="700" font-family="monospace" fill="#92400e">L = &minus;log(0.659) = 0.417</text>
+
+    <line x1="508" y1="162" x2="508" y2="173" stroke="#dc2626" stroke-width="1.6"/>
+    <rect x="366" y="173" width="284" height="36" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="508" y="195" text-anchor="middle" font-size="11" font-weight="700" font-family="monospace" fill="#991b1b">&part;L/&part;z = [&minus;0.341, +0.242, +0.099]</text>
+  </svg>
+  <figcaption>Left: subtracting the top score moves every score into the shaded zone where $e^x \le 1$, and the top score becomes $0$ ($e^0 = 1$) so the sum can neither overflow nor drop to zero. Right: four steps forward and one subtraction ($p - \text{one-hot}$) back.</figcaption>
+</figure>
+
+<h3>Worked Example by Hand</h3>
+<p>Suppose the model outputs raw scores $z = (2.0,\; 1.0,\; 0.1)$ for three tokens <code>("cat", "dog", "car")</code>, and the right answer is <code>"cat"</code> (one-hot target $[1,\; 0,\; 0]$):</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+\text{Shift by } -\max(z) = -2.0:\quad z' &= (0.0,\; -1.0,\; -1.9) \\[6pt]
+e^{z'} &= (1.000,\; 0.368,\; 0.150), \qquad \text{sum} = 1.517 \\[6pt]
+p &= \left(\frac{1.000}{1.517},\; \frac{0.368}{1.517},\; \frac{0.150}{1.517}\right) = (0.659,\; 0.242,\; 0.099) \\[6pt]
+L &= -\log(0.659) = \mathbf{0.417} \\[6pt]
+\frac{\partial L}{\partial z} &= (0.659 - 1,\; 0.242 - 0,\; 0.099 - 0) = (\mathbf{-0.341},\; \mathbf{0.242},\; \mathbf{0.099})
+\end{aligned}
+$$
+</div>
+
+<p>Gradient descent raises <code>cat</code>'s score and lowers the others, each in proportion to how much probability it wrongly took. One step with learning rate $1$ moves the scores to $2.341,\; 0.758,$ and $0.001$, so $p(\text{cat})$ rises to $0.768$ and the loss drops to $0.264$.</p>
+
+<p>Here is the cross-entropy loss for other probabilities on the right answer:</p>
+<table>
+  <thead>
+    <tr>
+      <th>Probability on the right answer</th>
+      <th>Loss ($-\log p_y$)</th>
+      <th>In words</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>$0.99$</td>
+      <td>$0.010$</td>
+      <td>Almost no penalty</td>
+    </tr>
+    <tr>
+      <td>$0.9$</td>
+      <td>$0.105$</td>
+      <td>Small</td>
+    </tr>
+    <tr>
+      <td>$0.5$</td>
+      <td>$0.693$</td>
+      <td>A coin flip</td>
+    </tr>
+    <tr>
+      <td>$1/27 \approx 0.037$</td>
+      <td>$3.296$</td>
+      <td>A blind guess among $27$ tokens (<code>microgpt</code>'s start)</td>
+    </tr>
+    <tr>
+      <td>$0.01$</td>
+      <td>$4.605$</td>
+      <td>Confidently wrong</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Temperature: One Knob for How Adventurous Sampling Is</h3>
+<p>When the model generates text, it divides the scores by a <em>temperature</em> $T$ before softmax, then draws a token at random using those probabilities. Below $1$ sharpens the choice; above $1$ flattens it. For the example scores (<code>microgpt</code> samples at $T = 0.5$):</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+T = 0.5:&\quad (2.0,\; 1.0,\; 0.1) \,/\, 0.5 = (4.0,\; 2.0,\; 0.2) & &\to\; (0.864,\; 0.117,\; 0.019) \\
+T = 1.0:&\quad (2.0,\; 1.0,\; 0.1) \,/\, 1.0 = (2.0,\; 1.0,\; 0.1) & &\to\; (0.659,\; 0.242,\; 0.099) \\
+T = 2.0:&\quad (2.0,\; 1.0,\; 0.1) \,/\, 2.0 = (1.0,\; 0.5,\; 0.05) & &\to\; (0.502,\; 0.304,\; 0.194)
+\end{aligned}
+$$
+</div>
+
+<p><strong>Why dividing flattens.</strong> Softmax only cares about the gaps between scores, and $e$ turns each gap into a ratio: a token whose score is higher by a gap $g$ is $e^g$ times as likely. Dividing by $T$ shrinks every gap by the same factor. Between <code>cat</code> and <code>dog</code> the gap is $1$:</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+T = 0.5:&\quad \text{gap} = 1 \,/\, 0.5 = 2.0, & \text{cat vs dog} &= e^{2.0} = 7.39 \text{ times as likely} \\
+T = 1.0:&\quad \text{gap} = 1 \,/\, 1.0 = 1.0, & \text{cat vs dog} &= e^{1.0} = 2.72 \text{ times as likely} \\
+T = 2.0:&\quad \text{gap} = 1 \,/\, 2.0 = 0.5, & \text{cat vs dog} &= e^{0.5} = 1.65 \text{ times as likely}
+\end{aligned}
+$$
+</div>
+<p>Dividing never changes the order, so the top token stays on top; temperature only changes how often the runners-up get picked. Close to $0$, sampling always picks the top token, which is called <em>greedy decoding</em>. Training uses the plain scores, a temperature of $1$.</p>
+
+<h2>See It Happen: Cross-Entropy vs. Squared Error</h2>
+<p>Take one example whose right answer is <code>"car"</code>, starting confidently wrong at scores <code>cat = 5, dog = 0, car = 0</code> ($98.7\%$ on <code>cat</code>, only $0.7\%$ on <code>car</code>). Train the three scores with plain gradient descent at learning rate $1$ using cross-entropy vs. squared error:</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 225" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="225" rx="6" fill="#ffffff"/>
+    <text x="340" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">Recovering from a Confident Miss: p("car") vs. Step (lr = 1.0)</text>
+
+    <!-- Axes -->
+    <line x1="70" y1="188" x2="625" y2="188" stroke="#475569" stroke-width="1.4"/>
+    <line x1="70" y1="44" x2="70" y2="188" stroke="#475569" stroke-width="1.4"/>
+
+    <!-- Target 0.9 dashed line -->
+    <line x1="70" y1="62" x2="625" y2="62" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4,4"/>
+    <text x="62" y="66" text-anchor="end" font-size="10.5" font-weight="600" fill="#475569" font-family="sans-serif">0.9</text>
+    <text x="62" y="191" text-anchor="end" font-size="10.5" fill="#475569" font-family="sans-serif">0.0</text>
+    <text x="62" y="51" text-anchor="end" font-size="10.5" fill="#475569" font-family="sans-serif">1.0</text>
+
+    <!-- X ticks -->
+    <text x="70" y="204" text-anchor="middle" font-size="10" fill="#475569" font-family="sans-serif">0</text>
+    <text x="196" y="204" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb" font-family="sans-serif">8</text>
+    <text x="306" y="204" text-anchor="middle" font-size="10" fill="#475569" font-family="sans-serif">15</text>
+    <text x="589" y="204" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626" font-family="sans-serif">33</text>
+
+    <!-- Exact trajectories -->
+    <polyline points="70.0,187.1 85.7,181.6 101.4,154.9 117.1,108.3 132.9,83.8 148.6,73.0 164.3,67.2 180.0,63.6 195.7,61.1 211.4,59.3 227.1,58.0 242.9,56.9 258.6,56.1 274.3,55.4 290.0,54.8 305.7,54.3 321.4,53.8 337.1,53.5 352.9,53.1 368.6,52.9 384.3,52.6 400.0,52.4 415.7,52.2 431.4,52.0 447.1,51.8 462.9,51.6 478.6,51.5 494.3,51.4 510.0,51.2 525.7,51.1 541.4,51.0 557.1,50.9 572.9,50.8 588.6,50.7 604.3,50.6 620.0,50.6" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"/>
+    <polyline points="70.0,187.1 85.7,187.0 101.4,186.9 117.1,186.9 132.9,186.8 148.6,186.7 164.3,186.5 180.0,186.4 195.7,186.2 211.4,186.0 227.1,185.7 242.9,185.3 258.6,184.9 274.3,184.2 290.0,183.2 305.7,181.8 321.4,179.3 337.1,174.8 352.9,165.2 368.6,144.1 384.3,110.6 400.0,89.4 415.7,80.2 431.4,75.1 447.1,71.9 462.9,69.5 478.6,67.7 494.3,66.3 510.0,65.2 525.7,64.2 541.4,63.4 557.1,62.7 572.9,62.0 588.6,61.5 604.3,61.0 620.0,60.5" fill="none" stroke="#dc2626" stroke-width="2.4" stroke-dasharray="6,3" stroke-linecap="round"/>
+
+    <!-- Passing 0.9 markers -->
+    <circle cx="195.7" cy="61.1" r="4.5" fill="#2563eb"/>
+    <text x="210" y="54" font-size="11" font-weight="700" fill="#1d4ed8" font-family="sans-serif">Cross-entropy: passes 0.9 at step 8</text>
+
+    <circle cx="588.6" cy="61.5" r="4.5" fill="#dc2626"/>
+    <text x="515" y="138" text-anchor="end" font-size="11" font-weight="700" fill="#b91c1c" font-family="sans-serif">Squared error: stuck near 0 for 15 steps,</text>
+    <text x="515" y="153" text-anchor="end" font-size="11" fill="#b91c1c" font-family="sans-serif">passes 0.9 at step 33</text>
+  </svg>
+  <figcaption>Starting at $98.7\%$ on the wrong class, squared error's initial slope on <code>car</code> is $-0.026$ against cross-entropy's $-0.993$ ($38\times$ smaller). At step 15, squared error is still at $p(\text{car}) = 0.044$.</figcaption>
+</figure>
+
+<p><strong>Is it just a matter of step size?</strong> Partly. In this one-example toy, raising squared error's learning rate would help. In a fairer test—a 3-class classifier on 300 points started confidently wrong, trained for 100 full-batch steps across 8 learning rates (mean of 5 seeds)—squared error is not broken, it is <em>fragile</em>: at the step sizes that suit cross-entropy it stays stuck, and only recovers with a step about $30\times$ larger. Cross-entropy's advantage is that its slope has the right size without special tuning, exactly where the model is most wrong.</p>
+
+<h2>The Numbers That Matter</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Number</th>
+      <th>What it shows</th>
+      <th>Rule of thumb</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Starting loss $\approx \log(\text{vocab size})$</strong></td>
+      <td>Whether a fresh model is guessing blindly, as it should</td>
+      <td><code>microgpt</code>: $\log 27 = 3.3$, and its first logged step reads $3.366$ (Karpathy). A $50{,}000$-token vocabulary gives about $10.8$. Much higher at step $1$ means the starting scores are too confident.</td>
+    </tr>
+    <tr>
+      <td><strong>Perplexity $= e^{\text{loss}}$</strong></td>
+      <td>The loss as "how many equally likely choices the model is torn between"</td>
+      <td><code>microgpt</code> ends near loss $2.37$, which is a perplexity of about $10.7$: as unsure as picking among $11$ letters.</td>
+    </tr>
+    <tr>
+      <td><strong>Temperature $T$</strong></td>
+      <td>How sharp the sampling probabilities are</td>
+      <td>$1 =$ the model's own probabilities; close to $0 =$ nearly always the top token (greedy); <code>microgpt</code> samples at $0.5$.</td>
+    </tr>
+    <tr>
+      <td><strong>Label smoothing $\varepsilon$</strong></td>
+      <td>Moves a little target mass from the right token onto every token so the model stops chasing $100\%$</td>
+      <td>$0.1$ in the original Transformer (Vaswani et al., 2017), which hurt perplexity but improved accuracy and translation quality. PyTorch's default is $0.0$.</td>
+    </tr>
+    <tr>
+      <td><strong>Overflow limit</strong></td>
+      <td>Where $e^{\text{score}}$ stops fitting in a floating-point number</td>
+      <td>$e^{89}$ is already infinity in 32-bit numbers, $e^{710}$ in 64-bit. Always subtract the largest score first.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Double softmax.</strong> Passing probabilities instead of raw scores into <code>F.cross_entropy</code> or <code>nn.CrossEntropyLoss</code> applies softmax a second time, keeping loss artificially high and shrinking gradients. Always pass raw logits.</li>
+  <li><strong>Forgetting the overflow shift.</strong> Calling <code>np.exp(z)</code> directly on large logits turns them into <code>inf</code>, giving <code>inf / inf = NaN</code>. Always subtract <code>z.max()</code> first.</li>
+  <li><strong>Comparing losses across tokenizers.</strong> Model B "beats" model A on loss, but only because loss is counted per token, and different tokenizers (1.4) cut text into different-sized pieces with different vocabulary sizes. Compare on the same tokenizer, or per character/byte of text.</li>
+  <li><strong>Using squared error for a choice among options.</strong> Training starts with a long flat stretch because the slope on confidently wrong examples is tiny (see the chart above). Use cross-entropy.</li>
+</ul>
+
+
+
+<h2>Minimal Code</h2>
+<p>Softmax and cross-entropy in NumPy, written the safe way. Checked against PyTorch's <code>F.cross_entropy</code>: same loss ($0.41703$) and same slopes to $6$ decimal places.</p>
+<pre><code>import numpy as np
+
+def softmax(z, T=1.0):
+    s = z / T
+    s = s - np.max(s, axis=-1, keepdims=True)         # safe shift: prevents exp overflow
+    e = np.exp(s)
+    return e / np.sum(e, axis=-1, keepdims=True)
+
+def cross_entropy(z, y):
+    s = z - np.max(z)
+    log_sum_exp = np.log(np.sum(np.exp(s)))
+    loss = float(log_sum_exp - s[y])
+    p = np.exp(s - log_sum_exp)
+    grad = p.copy()
+    grad[y] -= 1.0                                    # p - one_hot
+    return loss, grad
+
+z = np.array([2.0, 1.0, 0.1])
+loss, grad = cross_entropy(z, y=0)
+print(f"loss = {loss:.5f}, grad = {np.round(grad, 3)}")  # loss = 0.41703, grad = [-0.341, 0.242, 0.099]</code></pre>
+<p><strong>Key Takeaways:</strong> passing probabilities instead of raw scores into <code>F.cross_entropy</code>, and keeping <code>keepdims=True</code> when shifting 2D batches of logits.</p>
+
+<h2>Going Deeper</h2>
+<ol>
+  <li><strong>Temperature.</strong> Run <code>softmax(z, 0.5)</code> and <code>softmax(z, 2.0)</code> on $z = [2.0,\; 1.0,\; 0.1]$. The results should be $0.864 / 0.117 / 0.019$ and $0.502 / 0.304 / 0.194$. Which one suits safe, boring text?</li>
+  <li><strong>Check the slope.</strong> Nudge each score up and down by $0.00001$ one at a time, and confirm that the centred slope of the loss matches <code>p - one_hot</code>.</li>
+  <li><strong>Plug it into the 1.2 engine.</strong> Add <code>exp()</code> and <code>log()</code> to the <code>Value</code> class from 1.2 (local slopes: $e^a$ and $1/a$). Build the loss as $\log(e^{z_1} + e^{z_2} + e^{z_3}) - z_{\text{cat}}$, call <code>backward()</code>, and confirm loss $0.417$ and slopes $-0.341,\; 0.242,\; 0.099$. This is exactly how <code>microgpt</code> computes its loss.</li>
+</ol>
+
+<details>
+  <summary>Click to reveal solutions</summary>
+  <ol>
+    <li><strong>Temperature:</strong> $T = 0.5$ gives $[0.864,\; 0.117,\; 0.019]$ and $T = 2.0$ gives $[0.502,\; 0.304,\; 0.194]$. Lower temperature ($T = 0.5$) concentrates mass on the top token, suiting safer, more predictable text.</li>
+    <li><strong>Centred slope check:</strong> $(L(z_i + h) - L(z_i - h)) / (2h)$ with $h = 10^{-5}$ gives $[-0.3410,\; 0.2424,\; 0.0986]$, matching $p - \text{one-hot}$ to full precision.</li>
+    <li><strong>1.2 <code>Value</code> integration:</strong> <code>exp(self)</code> returns <code>Value(math.exp(self.data), (self,), (math.exp(self.data),))</code>; <code>log(self)</code> returns <code>Value(math.log(self.data), (self,), (1.0 / self.data,))</code>. Running <code>backward()</code> produces loss $0.417$ and slopes $[-0.341,\; 0.242,\; 0.099]$.</li>
+  </ol>
+</details>
+
+<h2>Appendix 1: Where the Slope Comes From</h2>
+<p>This is the derivation behind $\frac{\partial L}{\partial z_i} = p_i - \mathbb{1}[i = y]$, using only the chain rule from 1.2 and two local slopes ($\frac{d}{da} e^a = e^a$ and $\frac{d}{da} \log a = \frac{1}{a}$).</p>
+
+<p><strong>Step 1: rewrite the loss.</strong> The loss is minus the log of the right token's probability. The log of a division is the log of the top minus the log of the bottom, and $\log$ undoes $e$:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+S &= \sum_{j=1}^{V} e^{z_j} \\[4pt]
+L &= -\log p_y = -\log \frac{e^{z_y}}{S} = -\big(z_y - \log S\big) = \log S - z_y
+\end{aligned}
+$$
+</div>
+
+<p><strong>Step 2: the slope of the first part ($\log S$).</strong> By the chain rule:</p>
+<div class="math-box">
+$$
+\frac{\partial \log S}{\partial z_i} = \frac{\partial \log S}{\partial S} \cdot \frac{\partial S}{\partial z_i} = \frac{1}{S} \cdot e^{z_i} = \frac{e^{z_i}}{S} = p_i
+$$
+</div>
+
+<p><strong>Step 3: the slope of the second part ($-z_y$).</strong> Nudging the right token's score moves it by $-1$ per unit; nudging any other score doesn't touch it:</p>
+<div class="math-box">
+$$
+\frac{\partial (-z_y)}{\partial z_i} = \begin{cases} -1 & \text{if } i = y \\ 0 & \text{otherwise} \end{cases}
+$$
+</div>
+
+<p><strong>Step 4: add the two parts.</strong> Each score's slope is $p_i$, minus $1$ for the right token only—which is $p_i - \text{one-hot}_i$.</p>
+
+<h2>Appendix 2: Entropy, Cross-Entropy, and the Name "Temperature"</h2>
+<p><strong>Entropy.</strong> For any probability distribution $p$, its <em>entropy</em> is the average surprise ($-\log p_i$) of drawing from it:</p>
+<div class="math-box">
+$$
+H(p) = -\sum_{i=1}^{V} p_i \log p_i
+$$
+</div>
+<p>A distribution that puts everything on one outcome has entropy $0$. An even spread over $V$ outcomes has the highest possible entropy, $\log V$. For <code>microgpt</code>'s $27$ tokens that is $\log 27 \approx 3.3$, which is right where its loss starts: a fresh model's guess is close to perfectly even.</p>
+
+<p><strong>Cross-entropy.</strong> With two distributions—$p$ (what actually happens) and $q$ (what the model believes)—cross-entropy is the average surprise when outcomes come from $p$ but are judged with $q$'s probabilities: $H(p, q) = -\sum_i p_i \log q_i$. When $p$ is the one-hot target, every term except the right token's is zero, leaving $-\log q_y$, this note's loss.</p>
+
+<p><strong>Why it's called temperature.</strong> In statistical physics, the Boltzmann distribution gives the probability of a system being in state $i$ as proportional to $e^{-E_i / T}$. At low temperature $T$, the system freezes into its lowest-energy (top-scoring) state; at high temperature $T$, thermal agitation spreads probability across many states. Softmax with $z_i / T$ is the exact same formula.</p>
+
+<h2>Flashcards (Anki Ready)</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Front</th>
+      <th>Back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>What does softmax do to a vector of raw scores (logits)?</td>
+      <td>Raises $e$ to each score and divides by the sum, turning any raw numbers into positive probabilities that add up to $1$.</td>
+    </tr>
+    <tr>
+      <td>Write the cross-entropy loss and its slope for score $z_i$.</td>
+      <td>$L = -\log p_y = \log\sum_j e^{z_j} - z_y$, with slope $\frac{\partial L}{\partial z_i} = p_i - \text{one-hot}_i$.</td>
+    </tr>
+    <tr>
+      <td>Why does safe softmax subtract $\max(z)$ before exponentiating?</td>
+      <td>So every shifted score is $\le 0$ and $e^{z_i - m} \in (0, 1]$, preventing <code>exp</code> overflow to infinity (<code>NaN</code>) without changing any probabilities.</td>
+    </tr>
+    <tr>
+      <td>Why does cross-entropy beat squared error for choosing among classes?</td>
+      <td>When a model is confidently wrong, squared error's slope through softmax becomes tiny (stalling training), whereas cross-entropy's slope ($p_i - \text{truth}_i$) stays large.</td>
+    </tr>
+    <tr>
+      <td>What does temperature $T$ do when sampling text?</td>
+      <td>Divides logits by $T$ before softmax: $T < 1$ widens score gaps and sharpens toward top tokens (greedy as $T \to 0$); $T > 1$ flattens probabilities.</td>
+    </tr>
+    <tr>
+      <td>What should a fresh language model's starting loss be, and why?</td>
+      <td>About $\log V$ ($\approx 3.3$ for <code>microgpt</code>'s 27 tokens, $\approx 10.8$ for 50k tokens)—the entropy of a uniform blind guess.</td>
+    </tr>
+    <tr>
+      <td>What is perplexity?</td>
+      <td>$e^{\text{loss}}$: the effective number of equally likely next tokens the model is torn between (loss $2.37 \implies$ perplexity $\approx 10.7$).</td>
+    </tr>
+    <tr>
+      <td>Why are per-token cross-entropy losses not directly comparable across different tokenizers?</td>
+      <td>Different tokenizers cut text into different piece sizes and vocabulary sizes, so "one token" means different amounts of text. Compare on the same tokenizer or per character/byte.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Sources</h2>
+<ul>
+  <li>Bridle (1990). <em>Probabilistic Interpretation of Feedforward Classification Network Outputs, with Relationships to Statistical Pattern Recognition</em>. Neurocomputing, Springer.</li>
+  <li>Karpathy (2026). <code>microgpt</code> walkthrough (vocabulary of 27, starting and final loss, sampling temperature $0.5$).</li>
+  <li>Vaswani et al. (2017). <em>Attention Is All You Need</em> (label smoothing of $0.1$).</li>
+  <li>PyTorch documentation: <code>CrossEntropyLoss</code> / <code>F.cross_entropy</code> (raw logits, <code>label_smoothing</code>).</li>
+</ul>
+
+</body>
+</html>

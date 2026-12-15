@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.6 The Transformer Block — Concept Notes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --code-bg: #1e293b;
+    --code-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+  }
+  .meta {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+  li { margin-bottom: 0.45rem; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .callout strong { color: var(--accent); }
+  .math-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.93rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 1.1rem 1.25rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  p code, li code, td code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  .figure figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0;
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  details[open] summary { margin-bottom: 0.75rem; }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Level 1: Foundations</div>
+  <h1>1.6 The Transformer Block</h1>
+  <div class="meta">Nov 28&ndash;29, 2026 &middot; Builds on: 1.2 Backpropagation, 1.4 Tokens and embeddings, 1.5 Attention &middot; Next: 1.7 Activation functions</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<p>A language model is not one giant attention layer; it is a vertical stack of identical <strong>transformer blocks</strong> (1 in <code>microgpt</code>, 12 in GPT-2, 32 in Llama 3 8B). Each block pairs two complementary workers around a shared highway called the <strong>residual stream</strong>: <strong>attention</strong> (1.5) lets tokens talk to earlier tokens, and a two-layer <strong>MLP (feed-forward network)</strong> lets each token think on its own using a nonlinear bend such as ReLU, GELU, or SwiGLU. Instead of overwriting the token vector, each sub-layer <em>adds</em> its result back into the stream through a <strong>residual connection</strong> ($x + f(x)$) so gradients have a clean path all the way back to layer 0. Because repeated additions let numbers drift in size, <strong>normalization</strong> (modern LLMs use <strong>pre-norm RMSNorm</strong>) rescales the copy entering each sub-layer while leaving the main residual highway untouched.</p>
+
+<h2>Key Terms</h2>
+<ul>
+  <li><strong>Transformer block (layer).</strong> The repeating unit of a transformer: pre-norm attention + residual add, followed by pre-norm MLP + residual add.</li>
+  <li><strong>Residual connection (skip connection).</strong> Computing $x + f(x)$ instead of $f(x)$. Gives gradients a direct "+1" highway back to early layers so deep stacks don't suffer vanishing slopes (He et al., 2015).</li>
+  <li><strong>Residual stream.</strong> The running token vector $x$ that travels straight from the embeddings through every block to the output head, with each attention and MLP block reading from a normalized copy and adding its update back in (Elhage et al., 2021).</li>
+  <li><strong>MLP / Feed-Forward Network (FFN).</strong> A small two-layer (or three-table gated SwiGLU) network applied identically to each token <em>on its own</em>: widen from $d$ to $4d$, apply a bend (ReLU/GELU/SiLU), and narrow back to $d$. Holds $67\%$–$81\%$ of a transformer's knobs.</li>
+  <li><strong>Activation function (non-linearity).</strong> A fixed bend applied number by number (such as $\mathrm{ReLU}(z) = \max(0, z)$). Without it, two matrix multiplies collapse into a single linear table (see 1.7).</li>
+  <li><strong>RMSNorm.</strong> Rescaling a token vector by its root mean square, $\mathrm{RMSNorm}(z) = \frac{z}{\sqrt{\frac{1}{d}\sum z_i^2 + \epsilon}}$, throwing away overall magnitude while keeping direction (Zhang &amp; Sennrich, 2019).</li>
+  <li><strong>Pre-norm vs. post-norm.</strong> Normalizing the copy going <em>into</em> each sub-layer (pre-norm: GPT-2, Llama, <code>microgpt</code>) vs. normalizing the stream <em>after</em> each addition (post-norm: original 2017 Transformer). Pre-norm keeps the residual highway clean and trains far more stably (Xiong et al., 2020).</li>
+</ul>
+
+<h2>How Four Pieces Make a Deep Stack Trainable</h2>
+<p><strong>Attention mixes across tokens; the MLP thinks per token.</strong> Attention (1.5) is the <em>only</em> place where a token looks at other tokens, but it is just weighted averages of values. The MLP then processes each token's enriched vector independently, widening it to $4d$ so it has room to detect patterns and retrieve stored facts (Geva et al., 2021)—two-thirds to four-fifths of every LLM's parameters live in these MLPs.</p>
+
+<p><strong>Why residual connections matter.</strong> Before ResNets (He et al., 2015), stacking more plain layers actually made training error <em>worse</em> because backpropagation (1.2) multiplies one local slope per layer, shrinking early-layer gradients toward zero. Writing $x + f(x)$ turns each layer's slope into $1 + f'(x)$, guaranteeing a straight path back to the start.</p>
+
+<p><strong>Adding keeps changing the size, so normalize what goes in.</strong> Every part adds to the stream, so its numbers can drift large or small as the stack gets deeper. Normalization rescales the copy that goes into attention and the MLP, so each part always sees inputs of a familiar size, whatever happened below it. The stream itself is left untouched, so the shortcut stays intact.</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="250" rx="6" fill="#ffffff"/>
+    <text x="340" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">One Pre-Norm Transformer Block (Left &rarr; Right Residual Stream)</text>
+
+    <!-- Main residual highway (horizontal line at y=72) -->
+    <text x="26" y="76" font-size="11.5" font-weight="700" fill="#0f172a" font-family="sans-serif">x (in)</text>
+    <line x1="66" y1="72" x2="296" y2="72" stroke="#0f172a" stroke-width="2.6"/>
+    <line x1="324" y1="72" x2="576" y2="72" stroke="#0f172a" stroke-width="2.6"/>
+    <line x1="604" y1="72" x2="634" y2="72" stroke="#0f172a" stroke-width="2.6"/>
+    <polygon points="638,72 630,67 630,77" fill="#0f172a"/>
+    <text x="644" y="76" font-size="11.5" font-weight="700" fill="#0f172a" font-family="sans-serif">out</text>
+
+    <!-- Highway labels -->
+    <text x="190" y="58" text-anchor="middle" font-size="10.5" font-weight="600" fill="#475569" font-family="sans-serif">residual highway (untouched)</text>
+    <text x="450" y="58" text-anchor="middle" font-size="10.5" font-weight="600" fill="#475569" font-family="sans-serif">stream h = x + Attn(norm(x))</text>
+
+    <!-- First branch: Attention -->
+    <circle cx="102" cy="72" r="3.5" fill="#2563eb"/>
+    <polyline points="102,72 102,155 126,155" fill="none" stroke="#2563eb" stroke-width="1.8"/>
+    <rect x="126" y="135" width="76" height="40" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="164" y="159" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e" font-family="sans-serif">RMSNorm</text>
+
+    <line x1="202" y1="155" x2="216" y2="155" stroke="#2563eb" stroke-width="1.8"/>
+    <rect x="216" y="128" width="114" height="54" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="273" y="151" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af" font-family="sans-serif">Causal Attention</text>
+    <text x="273" y="168" text-anchor="middle" font-size="9.5" fill="#1e3a8a" font-family="sans-serif">tokens talk (1.5)</text>
+
+    <polyline points="330,155 344,155 344,104 310,104 310,86" fill="none" stroke="#2563eb" stroke-width="1.8"/>
+    <circle cx="310" cy="72" r="14" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="310" y="77" text-anchor="middle" font-size="15" font-weight="700" fill="#1e40af" font-family="sans-serif">+</text>
+
+    <!-- Second branch: MLP -->
+    <circle cx="378" cy="72" r="3.5" fill="#16a34a"/>
+    <polyline points="378,72 378,155 402,155" fill="none" stroke="#16a34a" stroke-width="1.8"/>
+    <rect x="402" y="135" width="76" height="40" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="440" y="159" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e" font-family="sans-serif">RMSNorm</text>
+
+    <line x1="478" y1="155" x2="492" y2="155" stroke="#16a34a" stroke-width="1.8"/>
+    <rect x="492" y="128" width="118" height="54" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+    <text x="551" y="151" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d" font-family="sans-serif">MLP (d &rarr; 4d &rarr; d)</text>
+    <text x="551" y="168" text-anchor="middle" font-size="9.5" fill="#166534" font-family="sans-serif">each token thinks</text>
+
+    <polyline points="610,155 624,155 624,104 590,104 590,86" fill="none" stroke="#16a34a" stroke-width="1.8"/>
+    <circle cx="590" cy="72" r="14" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+    <text x="590" y="77" text-anchor="middle" font-size="15" font-weight="700" fill="#15803d" font-family="sans-serif">+</text>
+
+    <text x="340" y="222" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">Stack N identical blocks, normalize once more at the top, and multiply by the vocabulary head to get next-token logits.</text>
+  </svg>
+  <figcaption>A pre-norm transformer block: each sub-layer reads a normalized copy of the stream and adds its update back onto the main residual highway.</figcaption>
+</figure>
+
+<div class="callout">
+  <strong>Explain it to a friend:</strong> "Picture a shared document passed along a line of editors. Each editor reads a tidied-up copy, then writes a note in the margin instead of rewriting the page. Two kinds of editor take turns: one checks what the earlier paragraphs say, and the other thinks hard about the current paragraph on its own."
+</div>
+
+<h2>How It Works</h2>
+<p><strong>In words:</strong> normalize the stream, run attention on that copy, and add attention's output to the stream. Normalize again, run the MLP, and add its output too. Inside the MLP: widen with one table, apply ReLU, narrow back with a second table.</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+h &= x + \mathrm{Attention}(\mathrm{RMSNorm}(x)) \\[6pt]
+\mathrm{out} &= h + \mathrm{MLP}(\mathrm{RMSNorm}(h)) \\[6pt]
+\mathrm{MLP}(z) &= \mathrm{ReLU}(z W_1)\, W_2 \\[6pt]
+\mathrm{RMSNorm}(z) &= \frac{z}{\sqrt{\tfrac{1}{d}\sum_{i=1}^{d} z_i^2 + \epsilon}}
+\end{aligned}
+$$
+</div>
+
+<h3>Worked Examples by Hand</h3>
+
+<p><strong>Worked example 1, why the MLP needs a bend (ReLU).</strong> Take a tiny token $z = (1,\; -1)$ entering a $2 \to 4 \to 2$ MLP. Suppose $z W_1 = (0.5,\; -2.0,\; 1.5,\; -1.0)$:</p>
+<ul>
+  <li><strong>With ReLU:</strong> $\mathrm{ReLU}(z W_1) = (0.5,\; 0,\; 1.5,\; 0)$, zeroing out the two negative hidden units before multiplying by $W_2$ (giving $(1.25,\; -0.75)$).</li>
+  <li><strong>Without ReLU:</strong> $(z W_1) W_2 = z (W_1 W_2)$, which collapses both tables into a single $2 \times 2$ matrix $M = W_1 W_2$ (giving $(1.75,\; -3.25)$)—the entire $4d$ widening buys zero extra expressive power.</li>
+</ul>
+
+<p><strong>Worked example 2, the residual shortcut.</strong> Stack three layers that each multiply by $0.1$, $f(x) = 0.1x$, and follow the slope from the output back to the input. As in 1.2, the chain rule multiplies the local slopes:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+&\text{without residuals, each layer computes } 0.1x, \text{ local slope } 0.1 \\
+&\text{slope at the input} = 0.1 \times 0.1 \times 0.1 = \mathbf{0.001} \\[8pt]
+&\text{with residuals, each layer computes } x + 0.1x, \text{ local slope } 1 + 0.1 = 1.1 \\
+&\text{slope at the input} = 1.1 \times 1.1 \times 1.1 = \mathbf{1.331}
+\end{aligned}
+$$
+</div>
+<p>The $1 +$ is the shortcut: whatever a layer does, the slope always has a straight path through it.</p>
+
+<p><strong>Worked example 3, RMSNorm.</strong> Take $x = (3,\; -1,\; 2,\; 0)$ and leave out the tiny $\epsilon$:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+\text{squares} &= (9,\; 1,\; 4,\; 0) \\
+\text{mean of the squares} &= (9 + 1 + 4 + 0) \,/\, 4 = 3.5 \\
+\text{root mean square} &= \sqrt{3.5} = 1.871 \\[6pt]
+\mathrm{RMSNorm}(x) &= (3,\; -1,\; 2,\; 0) \,/\, 1.871 = (\mathbf{1.604},\; \mathbf{-0.535},\; \mathbf{1.069},\; \mathbf{0}) \\[6pt]
+\text{check} &= \sqrt{(1.604^2 + 0.535^2 + 1.069^2 + 0^2) \,/\, 4} = \sqrt{4 \,/\, 4} = 1
+\end{aligned}
+$$
+</div>
+<p>Multiply $x$ by $10$ first and the output stays the same: normalization throws away the vector's overall size and keeps the pattern of its numbers.</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 230" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="230" rx="6" fill="#ffffff"/>
+    <!-- Left panel: 2D RMSNorm circle radius sqrt(2) -->
+    <text x="165" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">1. RMSNorm in 2D (Circle r = &radic;2)</text>
+
+    <!-- Axes -->
+    <line x1="65" y1="125" x2="265" y2="125" stroke="#cbd5e1" stroke-width="1.2"/>
+    <line x1="165" y1="38" x2="165" y2="205" stroke="#cbd5e1" stroke-width="1.2"/>
+
+    <!-- Exact circle of radius sqrt(2)*36 = 50.9 -->
+    <circle cx="165" cy="125" r="50.9" fill="#eff6ff" fill-opacity="0.45" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="4,3"/>
+
+    <!-- Vector 1: (2.0, 1.0) -> (237.0, 89.0) pulled in to (210.5, 102.2) -->
+    <line x1="165" y1="125" x2="237.0" y2="89.0" stroke="#93c5fd" stroke-width="1.8" stroke-dasharray="3,2"/>
+    <circle cx="237.0" cy="89.0" r="4" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+    <line x1="165" y1="125" x2="210.5" y2="102.2" stroke="#2563eb" stroke-width="2.4"/>
+    <circle cx="210.5" cy="102.2" r="4.2" fill="#2563eb"/>
+    <text x="244" y="86" font-size="10" font-weight="600" fill="#1d4ed8" font-family="sans-serif">pulled in</text>
+
+    <!-- Vector 2: (-0.5, 0.5) -> (147.0, 107.0) pushed out to (129.0, 89.0) -->
+    <line x1="165" y1="125" x2="129.0" y2="89.0" stroke="#16a34a" stroke-width="2.4"/>
+    <circle cx="147.0" cy="107.0" r="4" fill="#ffffff" stroke="#16a34a" stroke-width="1.8"/>
+    <circle cx="129.0" cy="89.0" r="4.2" fill="#16a34a"/>
+    <text x="122" y="82" text-anchor="end" font-size="10" font-weight="600" fill="#15803d" font-family="sans-serif">pushed out</text>
+
+    <!-- Vector 3: (-1.6, -1.2) -> (107.4, 168.2) pulled in to (124.3, 155.5) -->
+    <line x1="165" y1="125" x2="107.4" y2="168.2" stroke="#fcd34d" stroke-width="1.8" stroke-dasharray="3,2"/>
+    <circle cx="107.4" cy="168.2" r="4" fill="#ffffff" stroke="#d97706" stroke-width="1.8"/>
+    <line x1="165" y1="125" x2="124.3" y2="155.5" stroke="#d97706" stroke-width="2.4"/>
+    <circle cx="124.3" cy="155.5" r="4.2" fill="#d97706"/>
+
+    <text x="165" y="216" text-anchor="middle" font-size="10.5" fill="#475569" font-family="sans-serif">Hollow = before, solid = after (same direction)</text>
+
+    <!-- Divider -->
+    <line x1="330" y1="18" x2="330" y2="215" stroke="#e2e8f0" stroke-width="1.5"/>
+
+    <!-- Right panel: Scale invariance on 4-number vector -->
+    <text x="505" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">2. Scale Invariance (4-Number Vector)</text>
+
+    <rect x="358" y="48" width="294" height="44" rx="5" fill="#f1f5f9" stroke="#475569" stroke-width="1.4"/>
+    <text x="505" y="66" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="monospace">x = (3, &minus;1, 2, 0)  [RMS = 1.871]</text>
+    <text x="505" y="83" text-anchor="middle" font-size="10.5" fill="#2563eb" font-family="monospace">&rarr; (1.604, &minus;0.535, 1.069, 0.000)</text>
+
+    <rect x="358" y="108" width="294" height="44" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="505" y="126" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af" font-family="monospace">10x = (30, &minus;10, 20, 0) [RMS = 18.71]</text>
+    <text x="505" y="143" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e40af" font-family="monospace">&rarr; (1.604, &minus;0.535, 1.069, 0.000)</text>
+
+    <rect x="358" y="168" width="294" height="34" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+    <text x="505" y="189" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d" font-family="sans-serif">Exact same output: size drops out, pattern stays</text>
+  </svg>
+  <figcaption>Left: in 2D, RMSNorm slides every vector radially onto the circle of radius $\sqrt{2}$ (in $d$ dimensions, a sphere of radius $\sqrt{d}$—radius $4$ for <code>microgpt</code>). Right: multiplying by $10$ leaves the normalized output unchanged.</figcaption>
+</figure>
+
+<h2>See It Happen: Removing One Piece at a Time</h2>
+<p>A 6-layer <code>microgpt</code>-style model (4 heads, 16 tokens of context, batches of 64 names, Adam with linear decay) was trained on $32{,}033$ names, removing one part of the block at a time (validation loss on $1{,}000$ held-out names, mean of 2 seeds):</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Variant</th>
+      <th>Best Step Size</th>
+      <th>Validation Loss</th>
+      <th>What Happened</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Full block (baseline)</strong></td>
+      <td><code>0.01</code></td>
+      <td>Lowest (baseline)</td>
+      <td>Trains smoothly even when pushed up to step size <code>0.03</code>.</td>
+    </tr>
+    <tr>
+      <td><strong>No RMSNorm</strong></td>
+      <td><code>0.01</code></td>
+      <td>Matches baseline</td>
+      <td>At <code>0.01</code> it costs nothing on a tiny model—but at step size <code>0.03</code> it <strong>blows up</strong> while the full block still trains.</td>
+    </tr>
+    <tr>
+      <td><strong>No ReLU (linear MLP)</strong></td>
+      <td><code>0.01</code></td>
+      <td>$+0.05$ worse</td>
+      <td>All six $4d$ MLPs collapse into six plain $d \times d$ linear tables.</td>
+    </tr>
+    <tr>
+      <td><strong>No residual connections</strong></td>
+      <td><code>0.001</code></td>
+      <td><strong>$+0.51$ worse</strong></td>
+      <td>Seeds disagreed wildly ($2.34$ vs. $2.63$) from weak, erratic slopes; at larger step sizes it stuck at $2.80$ (guessing letter frequencies alone).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>The Numbers That Matter</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Model / Block</th>
+      <th>Width ($d$) &amp; Layers</th>
+      <th>Attention Knobs / Layer</th>
+      <th>MLP Knobs / Layer</th>
+      <th>MLP Share of Block</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong><code>microgpt</code></strong></td>
+      <td>$d = 16$, $1$ layer</td>
+      <td>$1{,}024$ ($4d^2$)</td>
+      <td>$2{,}048$ ($8d^2$, ReLU)</td>
+      <td>$66.7\%$</td>
+    </tr>
+    <tr>
+      <td><strong>GPT-2 (124M)</strong></td>
+      <td>$d = 768$, $12$ layers</td>
+      <td>$2.36\text{M}$ ($4d^2$)</td>
+      <td>$4.72\text{M}$ ($8d^2$, GELU)</td>
+      <td>$66.7\%$</td>
+    </tr>
+    <tr>
+      <td><strong>Llama 3 8B</strong></td>
+      <td>$d = 4{,}096$, $32$ layers</td>
+      <td>$41.9\text{M}$ (GQA: 8 KV heads)</td>
+      <td>$176.2\text{M}$ (SwiGLU, $h = 14{,}336$)</td>
+      <td>$80.8\%$</td>
+    </tr>
+    <tr>
+      <td><strong>Norm $\epsilon$</strong></td>
+      <td>—</td>
+      <td>—</td>
+      <td>—</td>
+      <td><code>1e-5</code> typical (prevents $0 / 0 = \text{NaN}$ on all-zero vectors)</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Leaving out $\epsilon$ inside RMSNorm.</strong> <em>Symptom:</em> <code>NaN</code> appears out of nowhere. <em>Cause:</em> an all-zero vector has root mean square $0$, and $0 / 0$ is <code>NaN</code>. <em>Fix:</em> keep <code>eps=1e-5</code> inside the square root.</li>
+  <li><strong>Forgetting <code>keepdim=True</code> in <code>mean(-1, keepdim=True)</code>.</strong> <em>Symptom:</em> PyTorch broadcasting error on division. <em>Cause:</em> without <code>keepdim=True</code>, shape <code>(1, 5, 8)</code> divided by <code>(1, 5)</code> compares rightmost sizes $8$ vs. $5$ and fails. <em>Fix:</em> keep the reduced axis as size $1$ so <code>(1, 5, 8) / (1, 5, 1)</code> broadcasts cleanly.</li>
+  <li><strong>Using post-norm without warmup on deep stacks.</strong> <em>Symptom:</em> unstable early steps or divergence. <em>Cause:</em> post-norm places normalization directly on the residual highway, inflating output-layer gradients at initialization (Xiong et al., 2020). <em>Fix:</em> use pre-norm (<code>x + sublayer(norm(x))</code>) plus a final norm before the output head.</li>
+  <li><strong>Only adapting attention when fine-tuning with LoRA (2.7).</strong> <em>Symptom:</em> adapter underfits compared to full fine-tuning. <em>Cause:</em> $67\%$–$81\%$ of the block's knobs sit in the MLP. <em>Fix:</em> put LoRA adapters on all linear layers (attention + MLP).</li>
+</ul>
+
+
+
+<h2>Minimal Code</h2>
+<p>One full pre-norm transformer block in PyTorch: RMSNorm, causal multi-head attention, MLP, and both residual connections. Checked against plain NumPy ($< 2 \times 10^{-7}$), PyTorch's <code>nn.RMSNorm</code> ($< 5 \times 10^{-7}$), and strict causality.</p>
+<pre><code>import torch, torch.nn as nn, torch.nn.functional as F
+
+def rmsnorm(x, eps=1e-5):                            # rescale so the RMS is 1
+    return x / torch.sqrt((x * x).mean(-1, keepdim=True) + eps)
+
+class Block(nn.Module):
+    def __init__(self, d, heads):
+        super().__init__()
+        self.h = heads
+        self.qkv = nn.Linear(d, 3 * d, bias=False)   # W_Q, W_K, W_V side by side
+        self.wo  = nn.Linear(d, d, bias=False)       # mixes the heads (W_O)
+        self.fc1 = nn.Linear(d, 4 * d, bias=False)   # MLP: widen to 4d
+        self.fc2 = nn.Linear(4 * d, d, bias=False)   # MLP: narrow back to d
+
+    def forward(self, x):                            # x: (batch, tokens, d)
+        B, T, d = x.shape
+        q, k, v = self.qkv(rmsnorm(x)).view(B, T, 3, self.h, d // self.h).unbind(2)
+        a = F.scaled_dot_product_attention(
+            *(t.transpose(1, 2) for t in (q, k, v)), is_causal=True
+        )
+        x = x + self.wo(a.transpose(1, 2).reshape(B, T, d))   # residual 1: add attention
+        x = x + self.fc2(F.relu(self.fc1(rmsnorm(x))))        # residual 2: add MLP
+        return x
+
+torch.manual_seed(0)
+print(Block(8, 2)(torch.randn(1, 5, 8)).shape)       # torch.Size([1, 5, 8])
+print(rmsnorm(torch.tensor([3., -1., 2., 0.])))      # tensor([ 1.6036, -0.5345,  1.0690,  0.0000])</code></pre>
+<p><strong>Key Takeaways:</strong> <code>keepdim=True</code> in <code>rmsnorm</code> so the shapes broadcast properly, and calling <code>.transpose(1, 2)</code> before and after <code>scaled_dot_product_attention</code> because PyTorch expects <code>(B, heads, T, d_k)</code>.</p>
+
+<h2>Going Deeper</h2>
+<ol>
+  <li><strong>Remove ReLU and watch two tables collapse into one.</strong> Build <code>fc1 = nn.Linear(16, 64, bias=False)</code> and <code>fc2 = nn.Linear(64, 16, bias=False)</code>. Compare <code>fc2(fc1(x))</code> against a single linear matrix <code>x @ M</code> where <code>M = fc1.weight.T @ fc2.weight.T</code>. Then put <code>F.relu</code> between <code>fc1</code> and <code>fc2</code> and check how much they differ.</li>
+  <li><strong>Watch gradients fade without residuals.</strong> Stack $10$ and $50$ random linear layers of width $16$ (with and without <code>x = x + layer(x)</code>), run one backward pass from the output sum, and compare the gradient norm reaching the input.</li>
+  <li><strong>RMSNorm ignores size.</strong> Check that <code>rmsnorm(10 * v)</code> matches <code>rmsnorm(v)</code> for a random vector <code>v</code>. Then normalize a vector of all zeros, once with <code>eps=1e-5</code> and once with <code>eps=0</code>.</li>
+</ol>
+
+<details>
+  <summary>Click to reveal solutions</summary>
+  <ol>
+    <li><strong>Collapsing without ReLU:</strong> Without ReLU, <code>fc2(fc1(x))</code> and <code>x @ M</code> agree to within $5 \times 10^{-7}$ (floating-point rounding): $M$ is $16 \times 16$, so the $64$ hidden units add nothing a single table couldn't do. With ReLU, they differ by about $1$.</li>
+    <li><strong>Deep stack gradients:</strong> One random draw gave input gradient norm $\approx 1.16$ at $10$ layers and $0.03$ at $50$ layers without residuals (a $38$-fold fade); with residuals, $\approx 23$ and $56$. The slope never fades, though it can grow—one more reason to normalize and start knobs small.</li>
+    <li><strong>RMSNorm checks:</strong> <code>rmsnorm(10 * v)</code> and <code>rmsnorm(v)</code> match to about $10^{-5}$ (the tiny gap comes from $\epsilon$). Zeros come out as zeros with $\epsilon$ and as <code>NaN</code> ($0 / 0$) when <code>eps=0</code>.</li>
+  </ol>
+</details>
+
+<h2>Appendix: Following the Shapes Through the Attention Line</h2>
+<p>One line of the minimal code makes the queries, keys, and values for every head:</p>
+<pre><code>q, k, v = self.qkv(rmsnorm(x)).view(B, T, 3, self.h, d // self.h).unbind(2)</code></pre>
+<p>Follow it with the numbers from the code's last lines: $B = 1$ text, $T = 5$ tokens, $d = 8$, and $h = 2$ heads, so each head gets $d_k = 4$ numbers (picked so no two axes have the same size):</p>
+<pre><code>x                              (1, 5, 8)          8 numbers per token
+self.qkv(rmsnorm(x))           (1, 5, 24)         24 = 3 x 8, no labels yet
+.view(B, T, 3, h, d // h)      (1, 5, 3, 2, 4)    the same 120 numbers, regrouped
+.unbind(2)                     3 x (1, 5, 2, 4)   q, k and v
+.transpose(1, 2)               (1, 2, 5, 4)       each head first</code></pre>
+<ul>
+  <li><strong>Read a shape as a sentence:</strong> Name every axis, and <code>(B, T, 3, h, d_k)</code> reads "for each text, for each token: q, k or v, for each head, 4 numbers." So <code>q[0, 2, 1]</code> is token 2's query for head 1 ($4$ numbers).</li>
+  <li><strong><code>view</code> keeps the total count, not the number of axes:</strong> Multiply all sizes together; the product must match before and after:
+    $$
+    (1,\; 5,\; 24) \;\to\; 1 \times 5 \times 24 = 120 \text{ numbers}, \qquad
+    (1,\; 5,\; 3,\; 2,\; 4) \;\to\; 1 \times 5 \times 3 \times 2 \times 4 = 120 \text{ numbers}
+    $$
+    It reads numbers in order, last axis fastest, and never moves one—it only regroups them. As a size, <code>-1</code> means "work this one out" (e.g., <code>x.view(B, T, -1)</code>); as an axis, <code>-1</code> means the last axis (e.g., <code>mean(-1)</code>).</li>
+  <li><strong>Why <code>keepdim=True</code> matters in <code>rmsnorm</code>:</strong> Keeps the averaged axis as size $1$, so <code>(1, 5, 8) / (1, 5, 1)</code> divides each token's $8$ numbers by that token's own RMS. Without it, the mean is <code>(1, 5)</code> and division fails because sizes are compared from the right ($8 \ne 5$).</li>
+</ul>
+
+<h2>Flashcards (Anki Ready)</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Front</th>
+      <th>Back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>What are the two sub-layers in a transformer block, and how do their jobs differ?</td>
+      <td>Attention mixes information <em>across</em> tokens; the MLP processes each token <em>on its own</em> ($d \to 4d \to d$ with a nonlinear bend).</td>
+    </tr>
+    <tr>
+      <td>Why do transformer blocks use residual connections ($x + f(x)$)?</td>
+      <td>Each layer's gradient gets a $+1$ shortcut, giving backpropagation a straight highway back to early layers so deep stacks don't suffer vanishing slopes.</td>
+    </tr>
+    <tr>
+      <td>Why does the MLP need a nonlinear bend like ReLU or GELU?</td>
+      <td>Without it, $(z W_1) W_2 = z(W_1 W_2)$ collapses into a single $d \times d$ linear table, so the $4d$ hidden widening buys nothing.</td>
+    </tr>
+    <tr>
+      <td>What does RMSNorm compute, and why keep $\epsilon$ inside the square root?</td>
+      <td>Divides each token vector by $\sqrt{\text{mean}(x^2) + \epsilon}$ so its RMS is $1$ regardless of scale. $\epsilon$ prevents $0 / 0 = \text{NaN}$ on an all-zero vector.</td>
+    </tr>
+    <tr>
+      <td>Pre-norm vs. post-norm: which do modern LLMs use and why?</td>
+      <td>Pre-norm (<code>x + f(norm(x))</code>): keeps the main residual highway untouched and gradients well-behaved from step 0, avoiding post-norm's early instability.</td>
+    </tr>
+    <tr>
+      <td>Where do most of a transformer's parameters live?</td>
+      <td>In the MLPs: $66.7\%$ in standard $4d$ blocks (<code>microgpt</code>, GPT-2) and $\approx 81\%$ in Llama 3 8B (GQA + SwiGLU).</td>
+    </tr>
+    <tr>
+      <td>What does <code>keepdim=True</code> do in <code>(x * x).mean(-1, keepdim=True)</code>?</td>
+      <td>Keeps the last axis as size $1$, e.g., <code>(B, T, 1)</code>, so dividing <code>(B, T, d)</code> broadcasts cleanly per token instead of failing on $d \ne T$.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Sources</h2>
+<ul>
+  <li>He, Zhang, Ren, Sun (2015). <em>Deep Residual Learning for Image Recognition</em> (deeper plain networks training worse, and the residual fix).</li>
+  <li>Vaswani et al. (2017). <em>Attention Is All You Need</em> (original post-norm layer, MLP width $2{,}048$ for $d = 512$).</li>
+  <li>Radford et al. (2019). <em>Language Models are Unsupervised Multitask Learners</em> (GPT-2 moving norm to each part's input).</li>
+  <li>Zhang and Sennrich (2019). <em>Root Mean Square Layer Normalization</em> (RMSNorm).</li>
+  <li>Xiong et al. (2020). <em>On Layer Normalization in the Transformer Architecture</em> (why pre-norm trains without warmup).</li>
+  <li>Hendrycks and Gimpel (2016) &amp; Shazeer (2020) (GELU and SwiGLU); Geva et al. (2021) (MLP units as key-value memories); Elhage et al. (2021) (residual stream).</li>
+  <li>Karpathy (2026) <code>microgpt</code> walkthrough; Llama 3 8B <code>params.json</code>; Dettmers et al. (2023) QLoRA.</li>
+</ul>
+
+</body>
+</html>

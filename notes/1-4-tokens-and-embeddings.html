@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.4 Tokens and Embeddings — Concept Notes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --code-bg: #1e293b;
+    --code-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+  }
+  .meta {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+  li { margin-bottom: 0.45rem; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .callout strong { color: var(--accent); }
+  .math-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.93rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 1.1rem 1.25rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  p code, li code, td code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  .figure figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0;
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  details[open] summary { margin-bottom: 0.75rem; }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Level 1: Foundations</div>
+  <h1>1.4 Tokens and Embeddings</h1>
+  <div class="meta">Nov 28&ndash;29, 2026 &middot; Builds on: nothing (1.1 helps) &middot; Pairs with: 1.3 Softmax and cross-entropy &middot; Next: 1.5 Attention</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<p>A model only does arithmetic, so text has to become numbers first, in two steps. <strong>Tokenization</strong> cuts the text into pieces from a fixed list, the <strong>vocabulary</strong>, and replaces each piece with its row number in that list, the <strong>token id</strong>. Modern LLMs cut text into pieces of words, built by <strong>byte-pair encoding (BPE)</strong>: start from single characters or bytes and keep gluing the most frequent neighbouring pair into a new token. <strong>Embedding</strong> then swaps each id for a learned list of numbers, its <strong>vector</strong>, by looking up that row in a table, and adds a <strong>position vector</strong> that says where in the text the token sits. The table's rows are ordinary knobs, so tokens used alike end up with similar vectors. How text gets cut also sets the bill: the same meaning takes more tokens in some languages than in others.</p>
+
+<h2>Key Terms</h2>
+<ul>
+  <li><strong>Token.</strong> A piece of text the model treats as one unit: a whole word, part of a word, a single character, or a single byte.</li>
+  <li><strong>Vocabulary ($V$) and token id.</strong> The vocabulary is the fixed list of every token the model knows, and a token's id is its row position ($0$ to $V - 1$) in that list. <code>microgpt</code>'s vocabulary has $27$ tokens; GPT-4o's has about $200{,}000$.</li>
+  <li><strong>Tokenizer.</strong> The rules that cut text into tokens and turn them into ids. For BPE, the rules are the ordered list of merges.</li>
+  <li><strong>Byte-pair encoding (BPE).</strong> The standard way to build a vocabulary of word pieces (<em>subwords</em>): start from single characters or bytes, count every neighbouring pair in the training text, glue the most frequent pair into a new token, and repeat.</li>
+  <li><strong>Special tokens.</strong> Reserved control markers with ids of their own that are never built by merges—such as <code>&lt;|endoftext|&gt;</code>, <code>&lt;|begin_of_text|&gt;</code>, or chat turn delimiters like <code>&lt;|eot_id|&gt;</code>.</li>
+  <li><strong>Embedding table ($W_e \in \mathbb{R}^{V \times d}$).</strong> A learned lookup table with one $d$-number row per token in the vocabulary. Looking up token id $i$ simply grabs row $W_e[i]$.</li>
+  <li><strong>Position vector ($W_p$) / RoPE.</strong> Information telling the model where each token sits in the sequence. Classic GPTs add a learned row $W_p[t]$; newer models (Llama 3, Qwen3) rotate queries and keys inside attention (<strong>RoPE</strong>) instead.</li>
+  <li><strong>Weight tying.</strong> Sharing the same $V \times d$ matrix between the input token embedding table and the final output projection that scores next tokens, saving tens of millions of knobs in smaller models.</li>
+</ul>
+
+<h2>Turning Raw Text into Learned Vectors</h2>
+<p><strong>Why subwords beat single characters and whole words:</strong></p>
+<ul>
+  <li><strong>Characters (e.g., <code>microgpt</code>, $V = 27$):</strong> Tiny vocabulary and zero unknown words, but sequences grow very long and the model has to spell every word letter by letter.</li>
+  <li><strong>Whole words:</strong> Short sequences, but the vocabulary explodes into hundreds of thousands of entries and still fails on typos, rare medical terms, or inflected forms (<em>makan</em>, <em>makanan</em>, <em>dimakan</em>).</li>
+  <li><strong>Subword BPE ($V \approx 50{,}000$–$200{,}000$):</strong> Common words stay single tokens while rare or inflected words split into reusable roots and suffixes (<code>minum</code> + <code>an</code>), and starting from raw bytes eliminates unknown tokens forever.</li>
+</ul>
+
+<p><strong>Bytes, not characters.</strong> Real tokenizers start from the $256$ possible bytes instead of letters, so any text in any script can be encoded, even if it has to be spelled out byte by byte. Tested in code, GPT-2's tokenizer splits the Japanese word <code>予約</code> (reservation) into $5$ byte-pieces; GPT-4o's tokenizer has it as $1$ token.</p>
+
+<p><strong>Where the "byte" in the name comes from.</strong> BPE began as a file compressor, and in Gage's 1994 version the pieces really are bytes: find the most frequent pair of neighbouring bytes, replace every copy with a byte value the file never uses, and repeat. Run on <code>nanas nanas</code> ($11$ bytes), it swaps <code>na</code> for <code>A</code> (giving <code>AAs AAs</code>), then <code>AA</code> for <code>B</code> (<code>Bs Bs</code>), then <code>Bs</code> for <code>C</code>, leaving <code>C C</code>: $11$ bytes down to $3$, plus the table of swaps stored in front. Sennrich et al. (2016) kept the procedure and the name but ran it on characters, giving each merged pair a new vocabulary entry instead of a spare byte so the vocabulary could grow far past $256$. GPT-2 brought real bytes back as the starting pieces. For a word like <code>makan</code> nothing changes, since each ASCII letter is $1$ byte, which is why the exercises can use letters; <code>予約</code> is $2$ characters but $6$ bytes. In GPT-2's merge list, many tokens start with <code>Ġ</code>: GPT-2 prints each byte as a printable character so the file stays readable, and <code>Ġ</code> is the space byte.</p>
+
+<p><strong>Why a position vector?</strong> Without it, <code>"dog bites man"</code> and <code>"man bites dog"</code> would hand the model the exact same three vectors, and attention (1.5) has no built-in sense of order. Many newer models use a rotating scheme called <strong>RoPE</strong> instead of a learned table, but the job is the same.</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 225" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="225" rx="6" fill="#ffffff"/>
+    <text x="340" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">Tokenizing and Embedding "makanan" (8-Merge Vocabulary)</text>
+
+    <!-- Box 1: Raw Text -->
+    <rect x="20" y="68" width="112" height="64" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+    <text x="76" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a" font-family="sans-serif">1. Raw Text</text>
+    <text x="76" y="114" text-anchor="middle" font-size="11.5" font-family="monospace" fill="#334155">"makanan"</text>
+
+    <line x1="132" y1="100" x2="156" y2="100" stroke="#2563eb" stroke-width="2"/>
+    <polygon points="160,100 152,95 152,105" fill="#2563eb"/>
+
+    <!-- Box 2: Fixed BPE Tokenizer -->
+    <rect x="160" y="56" width="158" height="88" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="239" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af" font-family="sans-serif">2. BPE Tokenizer (fixed)</text>
+    <text x="239" y="98" text-anchor="middle" font-size="11.5" font-family="monospace" fill="#1e3a8a">["makan", "an"]</text>
+    <text x="239" y="118" text-anchor="middle" font-size="11" font-weight="700" font-family="monospace" fill="#2563eb">&rarr; ids [id&#8320;, id&#8321;]</text>
+    <text x="239" y="135" text-anchor="middle" font-size="9.5" fill="#475569" font-family="sans-serif">merges replayed in order</text>
+
+    <line x1="318" y1="100" x2="342" y2="100" stroke="#2563eb" stroke-width="2"/>
+    <polygon points="346,100 338,95 338,105" fill="#2563eb"/>
+
+    <!-- Box 3: Learned Tables -->
+    <rect x="346" y="50" width="174" height="100" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+    <text x="433" y="70" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d" font-family="sans-serif">3. Learned Tables</text>
+    <text x="433" y="92" text-anchor="middle" font-size="11" fill="#166534" font-family="sans-serif">Token row: W_e[id_t]</text>
+    <text x="433" y="110" text-anchor="middle" font-size="11" fill="#166534" font-family="sans-serif">+ Pos row: W_p[t]</text>
+    <text x="433" y="132" text-anchor="middle" font-size="9.5" fill="#15803d" font-family="sans-serif">only these rows are trained</text>
+
+    <line x1="520" y1="100" x2="544" y2="100" stroke="#16a34a" stroke-width="2"/>
+    <polygon points="548,100 540,95 540,105" fill="#16a34a"/>
+
+    <!-- Box 4: Vectors X -->
+    <rect x="548" y="62" width="112" height="76" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
+    <text x="604" y="86" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e" font-family="sans-serif">4. Vectors X</text>
+    <text x="604" y="106" text-anchor="middle" font-size="11" font-family="monospace" fill="#92400e">shape (2, d)</text>
+    <text x="604" y="124" text-anchor="middle" font-size="10" fill="#78350f" font-family="sans-serif">into Layer 0</text>
+
+    <text x="340" y="192" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">The tokenizer is fixed before training; only the token table W_e (and position rows W_p) are learned knobs.</text>
+  </svg>
+  <figcaption>From text to vectors: BPE splits <code>"makanan"</code> into <code>["makan", "an"]</code>, looks up their rows in $W_e$, and adds position vectors $W_p[0]$ and $W_p[1]$.</figcaption>
+</figure>
+
+<div class="callout">
+  <strong>Explain it to a friend:</strong> "Tokenization chops text into common LEGO bricks and gives each brick shape an ID number. Embeddings are a big book of coordinate cards—one card per brick—that training moves around so bricks used in similar places end up sitting near each other."
+</div>
+
+<h2>How It Works</h2>
+<p>For a sequence of $T$ token ids $(id_0, id_1, \dots, id_{T-1})$, token embedding table $W_e \in \mathbb{R}^{V \times d}$, and position table $W_p \in \mathbb{R}^{T_{\max} \times d}$:</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+x_t &= W_e[id_t] + W_p[t] \;\in\; \mathbb{R}^d, \qquad t = 0, \dots, T - 1 \\[8pt]
+\text{Table knobs} &= V \times d \quad (\text{plus } T_{\max} \times d \text{ for learned } W_p) \\[8pt]
+\text{Cosine similarity}(u, v) &= \frac{u \cdot v}{\|u\|_2 \, \|v\|_2} \;\in\; [-1, 1]
+\end{aligned}
+$$
+</div>
+
+<p><strong>Line by line, in words:</strong></p>
+<ul>
+  <li><strong>Row lookup ($W_e[id_t]$):</strong> Multiplying a $V$-wide one-hot vector by $W_e$ simply picks row $id_t$, so frameworks index the row directly in $O(1)$ time without ever building the one-hot vector.</li>
+  <li><strong>Position addition ($+ W_p[t]$):</strong> Adds the token's slot coordinate so word order is preserved when attention reads all positions at once.</li>
+  <li><strong>Cosine similarity:</strong> Measures how closely two embedding vectors point in the same direction, ignoring their lengths.</li>
+</ul>
+
+<h3>Worked Example by Hand: BPE on Indonesian Words</h3>
+<p>Start with the four-word corpus <code>["makan", "minum", "minuman", "makanan"]</code> ($24$ single-letter pieces). At each step, count every neighbouring pair and merge the most frequent one (ties go to whichever pair was counted first):</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+\text{Start (24 pieces):}\quad & [\text{m a k a n}],\; [\text{m i n u m}],\; [\text{m i n u m a n}],\; [\text{m a k a n a n}] \\[6pt]
+\text{1. } (\text{a}, \text{n}) \to \text{an} \;(4\times):\quad & [\text{m a k an}],\; [\text{m i n u m}],\; [\text{m i n u m an}],\; [\text{m a k an an}] \quad (20) \\[6pt]
+\text{2. } (\text{m}, \text{a}) \to \text{ma} \;(2\times):\quad & [\text{ma k an}],\; [\text{m i n u m}],\; [\text{m i n u m an}],\; [\text{ma k an an}] \quad (18) \\[6pt]
+\text{3. } (\text{ma}, \text{k}) \to \text{mak} \;(2\times):\quad & [\text{mak an}],\; [\text{m i n u m}],\; [\text{m i n u m an}],\; [\text{mak an an}] \quad (16) \\[6pt]
+\text{4. } (\text{mak}, \text{an}) \to \text{makan} \;(2\times):\quad & [\text{makan}],\; [\text{m i n u m}],\; [\text{m i n u m an}],\; [\text{makan an}] \quad (14) \\[6pt]
+\text{5. } (\text{m}, \text{i}) \to \text{mi} \;(2\times):\quad & [\text{makan}],\; [\text{mi n u m}],\; [\text{mi n u m an}],\; [\text{makan an}] \quad (12)
+\end{aligned}
+$$
+</div>
+<p>After $4$ merges, <em>makan</em> is already a single token and <em>makanan</em> is <code>makan + an</code> (and on an extended corpus with <em>dimakan</em>, it splits into <code>d + i + makan</code>, dropping $99$ pieces down to $50$). Four more merges build <code>minum</code>, so <em>minuman</em> becomes <code>minum + an</code> (down to $6$ pieces on this 4-word list, or $26$ on the extended corpus). Nobody told the algorithm about Indonesian grammar, yet the root and the <em>-an</em> suffix fell out of counting alone.</p>
+
+<h2>See It Happen: Embeddings Organize Themselves</h2>
+<p>A tiny next-letter model (previous $3$ letters $\to 100$ hidden units $\to 27$ scores) was trained on the $32{,}033$ names <code>microgpt</code> uses, with only <strong>$2$ numbers per letter</strong> so every letter's embedding can be plotted directly on a 2D map. Over $30{,}000$ steps with batches of $64$, validation loss fell from $3.30$ (a blind guess, $\log 27$) to $2.24$:</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 185" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="185" rx="6" fill="#ffffff"/>
+    <text x="340" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">2D Letter Embeddings After 30,000 Steps on 32,033 Names (Vowel Clustering)</text>
+
+    <!-- Before bar -->
+    <text x="36" y="64" font-size="11.5" font-weight="700" fill="#475569" font-family="sans-serif">Step 0 (Random Init — chance is 15%)</text>
+    <rect x="36" y="72" width="80" height="24" rx="4" fill="#e2e8f0" stroke="#64748b" stroke-width="1.4"/>
+    <text x="126" y="88" font-size="11.5" font-weight="700" fill="#475569" font-family="sans-serif">13% of each vowel's 3 nearest neighbours are vowels</text>
+
+    <!-- After bar -->
+    <text x="36" y="124" font-size="11.5" font-weight="700" fill="#15803d" font-family="sans-serif">Step 30,000 (Val loss 3.30 &rarr; 2.24)</text>
+    <rect x="36" y="132" width="490" height="24" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+    <text x="281" y="148" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d" font-family="sans-serif">80% of each vowel's 3 nearest neighbours are vowels (y lands next to i)</text>
+
+    <text x="340" y="174" text-anchor="middle" font-size="10.5" fill="#475569" font-family="sans-serif">The start/end marker drifts off on its own, while vowels cluster together purely from next-letter prediction.</text>
+  </svg>
+  <figcaption>Tokens used in similar slots get similar gradients, pulling their embedding rows together automatically.</figcaption>
+</figure>
+
+<h2>Special Tokens &amp; Security</h2>
+<p>A few rows in $W_e$ don't come from the text at all. Control markers get ids of their own and are never built by merges—the same idea as <code>&lt;s&gt;</code> and <code>&lt;/s&gt;</code> in classic n-gram models. A start marker gives the first real token something to follow; an end marker lets the model learn when a text is finished, and during generation the loop stops when the model picks it:</p>
+<ul>
+  <li><strong>GPT-2:</strong> a single marker, <code>&lt;|endoftext|&gt;</code> (id $50{,}256$), placed between documents so the end of one document is also the start of the next.</li>
+  <li><strong>Llama 3:</strong> <code>&lt;|begin_of_text|&gt;</code> and <code>&lt;|end_of_text|&gt;</code>, plus chat role headers such as <code>&lt;|start_header_id|&gt;user&lt;|end_header_id|&gt;</code> and <code>&lt;|eot_id|&gt;</code> at the end of each turn, which is where a chat model stops.</li>
+  <li><strong>Prompt-injection risk:</strong> Because these markers carry so much meaning, untrusted user text should <em>never</em> produce them: anyone who could type <code>&lt;|eot_id|&gt;</code> and get the real control token could fake the end of a turn or inject a system message. OpenAI's <code>tiktoken</code> refuses such text by default, while Hugging Face tokenizers turn the string into the real token unless <code>split_special_tokens=True</code> is set.</li>
+</ul>
+
+<h2>The Numbers That Matter</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Model / Metric</th>
+      <th>Vocabulary ($V$)</th>
+      <th>Width ($d$)</th>
+      <th>Embedding Table ($V \times d$)</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong><code>microgpt</code></strong></td>
+      <td>$27$</td>
+      <td>$16$</td>
+      <td>$432$ knobs</td>
+      <td>26 lowercase letters + BOS/EOS; plus $16 \times 16 = 256$ position knobs.</td>
+    </tr>
+    <tr>
+      <td><strong>GPT-2 (124M)</strong></td>
+      <td>$50{,}257$</td>
+      <td>$768$</td>
+      <td>$38.6\text{M}$ knobs</td>
+      <td>$31\%$ of the model; weight-tied to the output head so it isn't paid twice.</td>
+    </tr>
+    <tr>
+      <td><strong>Llama 3 8B</strong></td>
+      <td>$128{,}256$</td>
+      <td>$4{,}096$</td>
+      <td>$525\text{M}$ knobs</td>
+      <td>$100\text{k}$ from <code>tiktoken</code> plus $28\text{k}$ added for non-English text; untied output head adds another $525\text{M}$.</td>
+    </tr>
+    <tr>
+      <td><strong>GPT-4o</strong></td>
+      <td>$\approx 200{,}000$</td>
+      <td>—</td>
+      <td>—</td>
+      <td>Encodes <code>予約</code> as $1$ token (vs. GPT-2's $5$ byte-pieces), cutting non-English token bills.</td>
+    </tr>
+    <tr>
+      <td><strong>UTF-8 byte cost</strong></td>
+      <td>256 base bytes</td>
+      <td>—</td>
+      <td>1–4 bytes / char</td>
+      <td>ASCII letters = $1$ byte each; CJK characters like <code>予</code> = $3$ bytes each (see Appendix 2).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Applying BPE merges out of order.</strong> Replaying merges in alphabetical or length order instead of training order cuts words differently from the trained model (see Appendix 1, Quirk 1). Always ship and replay the exact merge list.</li>
+  <li><strong>Letting user text trigger special tokens.</strong> Leaving Hugging Face's default special-token parsing on for user input enables turn-spoofing prompt injections. Use <code>split_special_tokens=True</code> or <code>tiktoken</code>'s default block.</li>
+  <li><strong>Expecting an LLM to see letters inside a token.</strong> A common word is a single token id and vector, so the model cannot directly count its letters or reverse it without spelling it out or calling code.</li>
+  <li><strong>Ignoring multilingual token inflation.</strong> Non-English text often takes $2\times$–$4\times$ more tokens on English-heavy tokenizers, shrinking effective context length and multiplying API bills. Always benchmark token counts per language.</li>
+</ul>
+
+
+
+<h2>Minimal Code</h2>
+<p>A complete BPE trainer and encoder in pure Python alongside PyTorch's <code>nn.Embedding</code> lookup.</p>
+<pre><code>from collections import Counter
+import torch
+import torch.nn as nn
+
+def train_bpe(corpus, num_merges):
+    words = [list(w) for w in corpus]
+    merges = []
+    for _ in range(num_merges):
+        counts = Counter(pair for w in words for pair in zip(w, w[1:]))
+        if not counts:
+            break
+        best = max(counts, key=counts.get)          # ties go to first seen
+        merges.append(best)
+        merged = "".join(best)
+        new_words = []
+        for w in words:
+            i, out = 0, []
+            while i < len(w):
+                if i < len(w) - 1 and (w[i], w[i + 1]) == best:
+                    out.append(merged); i += 2
+                else:
+                    out.append(w[i]); i += 1
+            new_words.append(out)
+        words = new_words
+    return merges, words
+
+def encode(word, merges):
+    tokens = list(word)
+    for a, b in merges:                             # replay merges in training order!
+        merged = a + b
+        i, nxt = 0, []
+        while i < len(tokens):
+            if i < len(tokens) - 1 and tokens[i] == a and tokens[i + 1] == b:
+                nxt.append(merged); i += 2
+            else:
+                nxt.append(tokens[i]); i += 1
+        tokens = nxt
+    return tokens
+
+merges, final_words = train_bpe(["makan", "minum", "minuman", "makanan"], 8)
+print("8 merges:", ["".join(m) for m in merges])
+print("minuman ->", encode("minuman", merges))      # ['minum', 'an']
+
+wte = nn.Embedding(27, 16)
+wpe = nn.Embedding(16, 16)
+ids = torch.tensor([[2, 0, 19, 4]])                 # (B=1, T=4)
+x = wte(ids) + wpe(torch.arange(ids.size(1)))       # (1, 4, 16)</code></pre>
+<p><strong>Key Takeaways:</strong> the merges are applied in the exact order they were learned, every time text is tokenized. The vocabulary alone isn't enough to reproduce the tokenizer; Appendix 1 shows why.</p>
+
+<h2>Going Deeper</h2>
+<ol>
+  <li><strong>More merges.</strong> Run $8$ merges instead of $5$ on <code>["makan", "minum", "minuman", "makanan"]</code>. What does <em>minuman</em> become, and how many pieces does the whole corpus need now?</li>
+  <li><strong>Tokenize a new word.</strong> Write <code>encode(word, merges)</code> that starts from letters and applies each of the $8$ merges from Exercise 1 in order. Try <em>makanannya</em> ("the food") and <em>diminum</em> ("drunk"), then check that it reproduces training: <code>minuman</code> must still come out as <code>minum + an</code>.</li>
+  <li><strong>Check GPT-2's table size.</strong> With $V = 50{,}257$, $T_{\max} = 1{,}024$, and $d = 768$, compute the total knobs in <code>wte</code> and <code>wpe</code>, and how many extra knobs GPT-2 would need without weight tying.</li>
+</ol>
+
+<details>
+  <summary>Click to reveal solutions</summary>
+  <ol>
+    <li><strong>8 merges:</strong> Merges 6–8 are <code>('mi','n') -&gt; 'min'</code>, <code>('min','u') -&gt; 'minu'</code>, and <code>('minu','m') -&gt; 'minum'</code>. <em>minuman</em> becomes <code>['minum', 'an']</code>, and the 4-word corpus shrinks from $24$ pieces down to just <strong>$6$ pieces</strong>: <code>[['makan'], ['minum'], ['minum','an'], ['makan','an']]</code>.</li>
+    <li><strong>New words:</strong> <code>encode("makanannya", merges)</code> $\to$ <code>['makan', 'an', 'n', 'y', 'a']</code>; <code>encode("diminum", merges)</code> $\to$ <code>['d', 'i', 'minum']</code>; <code>encode("minuman", merges)</code> $\to$ <code>['minum', 'an']</code> (exact match).</li>
+    <li><strong>GPT-2 table size:</strong> <code>wte</code> $= 50{,}257 \times 768 = 38{,}597{,}376$; <code>wpe</code> $= 1{,}024 \times 768 = 786{,}432$; total $= \mathbf{39{,}383{,}808}$ ($\approx 39.4\text{M}$). Without weight tying, the output projection would add another $38.6\text{M}$ knobs.</li>
+  </ol>
+</details>
+
+<h2>Appendix 1: BPE's Three Quirks, and How Other Tokenizers Differ</h2>
+<ul>
+  <li><strong>Quirk 1: the merge order is part of the tokenizer.</strong> Two tokenizers with the exact same vocabulary can cut a word differently. Take <em>nanas</em> (pineapple) and the vocabulary <code>{n, a, s, an, na}</code>. If <code>an</code> was learned first, <code>nanas</code> becomes <code>n + an + a + s</code>; if <code>na</code> came first, it becomes <code>na + na + s</code>. The model was trained on one of these cuts, so tokenizing differently feeds it id sequences it rarely saw. That is why tokenizers ship the merge order: GPT-2 as a separate <code>merges.txt</code> list, OpenAI's <code>tiktoken</code> by making each token's id its place in the merge order.</li>
+  <li><strong>Quirk 2: the order comes from exact counts.</strong> Re-running training on the same word counts reproduces the same merges only with identical counts, identical tie-breaking, and identical pre-processing. Since real counts come from private corpora, the short merge list is what gets shipped.</li>
+  <li><strong>Quirk 3: leftover pieces stay in the vocabulary (glitch tokens).</strong> Every merge adds a piece, and none is ever removed. In the 8-merge exercise, <code>ma</code> and <code>mak</code> exist only as stepping stones toward <code>makan</code>: once <code>makan</code> forms, neither appears on its own in the training corpus. They still help on unseen words (<em>makam</em>, grave, becomes <code>mak + a + m</code>), but a piece that almost never appears after tokenizing barely trains its embedding row. In big models such pieces become <em>glitch tokens</em> that make models behave strangely (Land and Bartolo, 2024)—for instance, GPT-2 has <code>" TheNitrome"</code> (token $42{,}089$) and <code>" TheNitromeFan"</code> (token $42{,}090$).</li>
+</ul>
+
+<p><strong>How the three common subword methods differ:</strong></p>
+<table>
+  <thead>
+    <tr>
+      <th>Method</th>
+      <th>How it builds the vocabulary</th>
+      <th>How it cuts new text</th>
+      <th>Leftover pieces</th>
+      <th>Used in</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>BPE</strong></td>
+      <td>Starts from characters or bytes and keeps gluing the most frequent pair</td>
+      <td>Replays the merges in order</td>
+      <td>Kept</td>
+      <td>GPT models, Llama, Gemma (and Gemini, which shares Gemma 3's tokenizer)</td>
+    </tr>
+    <tr>
+      <td><strong>WordPiece</strong></td>
+      <td>Same gluing, but picks the pair with the best score: pair count $\div$ product of its two parts' counts</td>
+      <td>Takes the longest piece in the vocabulary from the left, again and again</td>
+      <td>Kept</td>
+      <td>BERT and its relatives</td>
+    </tr>
+    <tr>
+      <td><strong>Unigram</strong></td>
+      <td>Starts from a huge list of candidate pieces, fits a unigram LM, and repeatedly prunes the pieces that matter least (Mielke et al., 2021)</td>
+      <td>Picks the cut with the highest total probability</td>
+      <td>Pruned</td>
+      <td>Available in the SentencePiece library</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Appendix 2: How a Character Becomes UTF-8 Bytes</h2>
+<p><strong>Every character has a number, and UTF-8 stores the number.</strong> Unicode gives every character in every script one number, its <em>code point</em>, written as <code>U+</code> followed by hexadecimal digits: <code>a</code> is <code>U+0061</code>, <code>予</code> is <code>U+4E88</code>, <code>約</code> is <code>U+7D04</code>. UTF-8 stores that number in $1$ to $4$ bytes (bigger numbers need more bytes); language and pronunciation play no part.</p>
+
+<p><strong>How a 3-byte character is packed (4|6|6 bits):</strong> A 3-byte character splits its 16-bit code point into chunks of $4$, $6$, and $6$ bits and adds framing prefixes: <code>1110</code> on the first byte ("a 3-byte character starts here") and <code>10</code> on the two continuation bytes. For <code>予</code> (<code>U+4E88</code>):</p>
+<pre><code>code point   U+4E88 = 0100 1110 1000 1000
+split 4|6|6         = 0100 | 111010 | 001000
+add markers         = 1110 0100 | 10 111010 | 10 001000
+bytes (hex)         = E4 BA 88</code></pre>
+
+<p><strong>Why this matters for tokens.</strong> BPE glues bytes without knowing where characters end. GPT-2's English-skewed vocabulary cuts <code>予約</code> ($6$ bytes: <code>E4 BA 88 E7 B4 84</code>) into <code>E4 BA | 88 | E7 | B4 | 84</code> ($5$ tokens!), so its first token is two-thirds of <code>予</code>. Decoding a single partial-byte token on its own prints <code>&#65533;</code>, and scripts with 2- or 3-byte characters and few learned merges cost far more tokens for the same meaning. GPT-4o's larger vocabulary has <code>予約</code> as $1$ token.</p>
+
+<h2>Flashcards (Anki Ready)</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Front</th>
+      <th>Back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>What are the two steps that turn raw text into numbers for a transformer?</td>
+      <td>1. Tokenization (text $\to$ integer token ids from a fixed vocabulary). 2. Embedding (id $\to$ learned $d$-number row from $W_e$ + position info).</td>
+    </tr>
+    <tr>
+      <td>How does Byte-Pair Encoding (BPE) build a vocabulary?</td>
+      <td>Starts from single characters or bytes, counts adjacent pairs, glues the most frequent pair into a new token, and repeats until reaching $V$.</td>
+    </tr>
+    <tr>
+      <td>Why do modern LLMs use byte-level BPE?</td>
+      <td>Starting from the 256 possible raw bytes means any UTF-8 text in any script can be encoded with zero unknown (<code>&lt;unk&gt;</code>) tokens.</td>
+    </tr>
+    <tr>
+      <td>Why isn't the vocabulary list alone enough to reproduce a BPE tokenizer?</td>
+      <td>Merge order changes how words are cut: with <code>{n, a, s, an, na}</code>, <code>an</code>-first gives <code>n+an+a+s</code> while <code>na</code>-first gives <code>na+na+s</code>.</td>
+    </tr>
+    <tr>
+      <td>What is a "glitch token" in BPE?</td>
+      <td>An intermediate stepping-stone piece (like <code>" TheNitrome"</code>) kept in the vocabulary that almost never appears after later merges, leaving its embedding row barely trained.</td>
+    </tr>
+    <tr>
+      <td>Why must untrusted user text never produce special tokens like <code>&lt;|eot_id|&gt;</code>?</td>
+      <td>Special tokens control turn boundaries and roles; letting user text encode them enables prompt-injection spoofing of system or assistant turns.</td>
+    </tr>
+    <tr>
+      <td>Why does Japanese <code>予約</code> cost 5 tokens in GPT-2 vs. 1 token in GPT-4o?</td>
+      <td>Each kanji is 3 UTF-8 bytes (6 bytes total). GPT-2's English-skewed merges split those bytes into 5 partial pieces, whereas GPT-4o's 200k vocabulary merges the whole word into 1 token.</td>
+    </tr>
+    <tr>
+      <td>What is weight tying?</td>
+      <td>Sharing the same $V \times d$ matrix between the input token embedding table and the final output logits projection to save parameters.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Sources</h2>
+<ul>
+  <li>Gage (1994). <em>A New Algorithm for Data Compression</em> (original byte-pair compression).</li>
+  <li>Sennrich, Haddow, Birch (2016). <em>Neural Machine Translation of Rare Words with Subword Units</em> (BPE for NLP).</li>
+  <li>Radford et al. (2019). <em>Language Models are Unsupervised Multitask Learners</em> (GPT-2 byte-level BPE, 50,257 vocab, <code>&lt;|endoftext|&gt;</code>).</li>
+  <li>Mielke et al. (2021). <em>Between words and characters: A Brief History of Open-Vocabulary Modeling and Tokenization in NLP</em>.</li>
+  <li>Land and Bartolo (2024). <em>Fishing for Magikarp: Automatically Detecting Under-trained Tokens in Large Language Models</em> (glitch tokens).</li>
+  <li>Meta Llama 3 prompt format &amp; DeepLearning.AI (128,256 vocab); Hugging Face Tokenizers &amp; OpenAI <code>tiktoken</code> docs; Gemma 3 technical report.</li>
+</ul>
+
+</body>
+</html>

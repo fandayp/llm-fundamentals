@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.2 Backpropagation — Concept Notes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --code-bg: #1e293b;
+    --code-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+  }
+  .meta {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+  li { margin-bottom: 0.45rem; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .callout strong { color: var(--accent); }
+  .math-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.93rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 1.1rem 1.25rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  p code, li code, td code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  .figure figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0;
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  details[open] summary { margin-bottom: 0.75rem; }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Level 1: Foundations</div>
+  <h1>1.2 Backpropagation</h1>
+  <div class="meta">Nov 28&ndash;29, 2026 &middot; Builds on: 1.1 Loss and gradient descent &middot; Next: 1.3 Softmax and cross-entropy</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<p>Gradient descent (note 1.1) needs the slope of the loss for every knob, at every step, and a large model has billions of knobs. Nudging each knob and rerunning the model would take billions of runs per step. <strong>Backpropagation</strong> gets every slope for about the cost of two runs. It treats the model as a chain of simple calculations, the <strong>computation graph</strong>, where each calculation has an easy <strong>local slope</strong>. A <strong>forward pass</strong> runs the chain and saves every value; a <strong>backward pass</strong> then walks from the loss back to the knobs, multiplying local slopes as it goes. That multiplying is the <strong>chain rule</strong>. Libraries such as PyTorch do all of this automatically, under the name <strong>autograd</strong>.</p>
+
+<h2>Key Terms</h2>
+<ul>
+  <li><strong>Computation graph.</strong> The chain of simple calculations (add, multiply, square, $\tanh$, and so on) that turns the inputs and knobs into the loss $L$.</li>
+  <li><strong>Local slope.</strong> How much one step's output moves when one of its inputs moves, holding the other inputs still. For $z = x + y$, $\frac{\partial z}{\partial x} = 1$; for $z = x \times y$, $\frac{\partial z}{\partial x} = y$; for $z = a^2$, $\frac{\partial z}{\partial a} = 2a$.</li>
+  <li><strong>Forward pass.</strong> Running the computation graph left to right from inputs to the loss, saving intermediate values that the backward pass will need.</li>
+  <li><strong>Backward pass (backpropagation).</strong> Walking right to left from $\frac{\partial L}{\partial L} = 1$ back to every knob, multiplying incoming slopes by each step's local slope.</li>
+  <li><strong>Chain rule.</strong> Slopes multiply along a chain, like gears: $\frac{\partial L}{\partial a} = \frac{\partial L}{\partial z} \cdot \frac{\partial z}{\partial a}$. If a value feeds several steps, add their contributions: $\frac{\partial L}{\partial a} = \sum_j \frac{\partial L}{\partial z_j} \cdot \frac{\partial z_j}{\partial a}$.</li>
+  <li><strong>Autograd.</strong> Automatic differentiation: a library records the computation graph during the forward pass and runs the backward pass automatically (<code>loss.backward()</code> in PyTorch).</li>
+  <li><strong>Vanishing and exploding slopes.</strong> The chain rule multiplies many local slopes. If most are below $1$, the product shrinks toward $0$ and the layers near the input stop learning; if most are above $1$, it grows until training blows up.</li>
+  <li><strong>Gradient check.</strong> Checking backprop's slopes against finite-difference nudging—ideally the centred nudge $\frac{f(a+h) - f(a-h)}{2h}$—on a tiny model before training.</li>
+</ul>
+
+<h2>Getting Every Slope at Once</h2>
+<p><strong>The bottleneck.</strong> From 1.1: gradient descent needs the slope for every knob, at every step. A tiny model has thousands of knobs; an LLM has billions. Finding all those slopes quickly is the hard part.</p>
+
+<p><strong>The obvious way is far too slow.</strong> It would nudge one knob a tiny bit, rerun the model, and see how far the loss moved. That costs one extra run of the model per knob, per step: for a billion knobs, a billion runs before a single step can be taken.</p>
+
+<p><strong>A model is a chain of simple steps.</strong> Underneath, every model is a long chain of tiny calculations: multiply, add, square, and so on. This chain is called the <em>computation graph</em>. Each step is simple enough that its own slope is obvious: if $z = x + y$, nudging $x$ by $1$ nudges $z$ by exactly $1$.</p>
+
+<p><strong>The chain rule: slopes multiply along a chain, like gears.</strong> If gear $B$ turns $3$ times for every turn of gear $A$, and gear $C$ turns $2$ times for every turn of $B$, then $C$ turns $3 \times 2 = 6$ times for every turn of $A$. Slopes work the same way: the slope from a knob to the loss is the product of the local slopes along the path between them.</p>
+
+<p><strong>How it works with gradient descent.</strong> The two are partners, not rivals. Backpropagation answers <em>"which way is downhill for every knob?"</em>; gradient descent answers <em>"then take a small step that way, and repeat."</em> Every training step uses both: a forward pass to get the loss, a backward pass for the slopes, then the gradient-descent update from 1.1. Each part can be swapped on its own: 1.1's code got its slopes from a formula derived by hand instead of from backprop, and large models hand backprop's slopes to Adam (note 2.1) instead of plain gradient descent. Either way the slopes are exact; backprop just does the deriving automatically.</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 230" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="230" rx="6" fill="#ffffff"/>
+    <text x="340" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">Computation Graph: Forward Pass (Top) &amp; Backward Pass (Bottom)</text>
+
+    <!-- Forward label -->
+    <text x="24" y="75" font-size="10.5" font-weight="700" fill="#2563eb" font-family="sans-serif">Forward</text>
+    <text x="24" y="89" font-size="10" fill="#2563eb" font-family="sans-serif">(left &rarr; right)</text>
+
+    <!-- 4 Forward boxes centered at x = 150, 290, 430, 570 -->
+    <rect x="96" y="48" width="108" height="48" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+    <text x="150" y="68" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="sans-serif">w=3, x=2</text>
+    <text x="150" y="85" text-anchor="middle" font-size="11" font-weight="600" fill="#2563eb" font-family="sans-serif">u = w&times;x = 6</text>
+
+    <rect x="236" y="48" width="108" height="48" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+    <text x="290" y="68" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="sans-serif">+ b (b=1)</text>
+    <text x="290" y="85" text-anchor="middle" font-size="11" font-weight="600" fill="#2563eb" font-family="sans-serif">p = u+b = 7</text>
+
+    <rect x="376" y="48" width="108" height="48" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+    <text x="430" y="68" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="sans-serif">&minus; y (y=10)</text>
+    <text x="430" y="85" text-anchor="middle" font-size="11" font-weight="600" fill="#2563eb" font-family="sans-serif">e = p&minus;y = &minus;3</text>
+
+    <rect x="516" y="48" width="108" height="48" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="570" y="68" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af" font-family="sans-serif">square e&sup2;</text>
+    <text x="570" y="85" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af" font-family="sans-serif">L = 9</text>
+
+    <!-- Forward arrows -->
+    <line x1="204" y1="72" x2="232" y2="72" stroke="#2563eb" stroke-width="2"/>
+    <polygon points="236,72 228,67 228,77" fill="#2563eb"/>
+    <line x1="344" y1="72" x2="372" y2="72" stroke="#2563eb" stroke-width="2"/>
+    <polygon points="376,72 368,67 368,77" fill="#2563eb"/>
+    <line x1="484" y1="72" x2="512" y2="72" stroke="#2563eb" stroke-width="2"/>
+    <polygon points="516,72 508,67 508,77" fill="#2563eb"/>
+
+    <!-- Backward label -->
+    <text x="24" y="152" font-size="10.5" font-weight="700" fill="#dc2626" font-family="sans-serif">Backward</text>
+    <text x="24" y="166" font-size="10" fill="#dc2626" font-family="sans-serif">(right &rarr; left)</text>
+
+    <!-- 4 Backward boxes -->
+    <rect x="96" y="128" width="108" height="54" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="150" y="148" text-anchor="middle" font-size="10.5" font-weight="600" fill="#475569" font-family="sans-serif">&part;L/&part;u = &minus;6</text>
+    <text x="150" y="168" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8" font-family="sans-serif">&part;L/&part;w = &minus;12</text>
+
+    <rect x="236" y="128" width="108" height="54" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="290" y="148" text-anchor="middle" font-size="10.5" font-weight="600" fill="#475569" font-family="sans-serif">&part;L/&part;p = &minus;6</text>
+    <text x="290" y="168" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8" font-family="sans-serif">&part;L/&part;b = &minus;6</text>
+
+    <rect x="376" y="128" width="108" height="54" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
+    <text x="430" y="148" text-anchor="middle" font-size="10.5" fill="#92400e" font-family="sans-serif">&times; local (2e=&minus;6)</text>
+    <text x="430" y="168" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e" font-family="sans-serif">&part;L/&part;e = &minus;6</text>
+
+    <rect x="516" y="128" width="108" height="54" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8"/>
+    <text x="570" y="148" text-anchor="middle" font-size="10.5" fill="#991b1b" font-family="sans-serif">start at loss</text>
+    <text x="570" y="168" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b" font-family="sans-serif">&part;L/&part;L = 1</text>
+
+    <!-- Backward arrows (right to left) -->
+    <line x1="516" y1="155" x2="488" y2="155" stroke="#dc2626" stroke-width="2"/>
+    <polygon points="484,155 492,150 492,160" fill="#dc2626"/>
+    <line x1="376" y1="155" x2="348" y2="155" stroke="#dc2626" stroke-width="2"/>
+    <polygon points="344,155 352,150 352,160" fill="#dc2626"/>
+    <line x1="236" y1="155" x2="208" y2="155" stroke="#dc2626" stroke-width="2"/>
+    <polygon points="204,155 212,150 212,160" fill="#dc2626"/>
+
+    <text x="340" y="210" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">Blue boxes: slopes for the two knobs (w and b), the only ones gradient descent uses.</text>
+  </svg>
+  <figcaption>Worked example ($w = 3, b = 1, x = 2, y = 10$): the forward pass fills in values left to right; the backward pass multiplies by local slopes right to left.</figcaption>
+</figure>
+
+<div class="callout">
+  <strong>Explain it to a friend:</strong> "Think of a model as a chain of meshed gears. If gear B turns $3$ times for every turn of gear A, and gear C turns $2$ times for every turn of B, then C turns $3 \times 2 = 6$ times per turn of A. Backpropagation starts at the final loss and walks backward through the gears, multiplying each gear's ratio so it learns how sensitive the loss is to every knob in a single sweep."
+</div>
+
+<h2>How It Works</h2>
+<p>For any node $v$ in the computation graph, backpropagation starts with $\frac{\partial L}{\partial L} = 1$ and walks backward in reverse order, applying the chain rule at every step:</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+\frac{\partial L}{\partial v} &= \sum_{z \in \text{children}(v)} \frac{\partial L}{\partial z} \cdot \frac{\partial z}{\partial v} \\[8pt]
+\text{Centred nudge:}\quad \frac{\partial L}{\partial w} &\approx \frac{L(w + h) - L(w - h)}{2h}
+\end{aligned}
+$$
+</div>
+
+<h3>Worked Example by Hand</h3>
+<p>A one-neuron model: prediction $p = w \cdot x + b$, loss $L = (p - y)^2$. Knobs $w = 3$ and $b = 1$; data $x = 2$; right answer $y = 10$.</p>
+
+<p><strong>Forward pass, left to right, saving every value:</strong></p>
+<div class="math-box">
+$$
+\begin{aligned}
+u &= w \times x = 3 \times 2 = 6 \\
+p &= u + b = 6 + 1 = 7 \\
+e &= p - y = 7 - 10 = -3 \\
+L &= e^2 = (-3)^2 = 9
+\end{aligned}
+$$
+</div>
+
+<p><strong>Backward pass, right to left.</strong> The walk starts at $L$ with a slope of $1$: nudge $L$ by a tiny amount and $L$ moves by exactly that amount. Then, for each value, find the step that uses it, take the slope already found at that step's output (higher up in the table), and multiply by that step's local slope for this value:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Value</th>
+      <th>Used in the step</th>
+      <th>Slope at that step's output</th>
+      <th>$\times$ local slope</th>
+      <th>$=$ how much $L$ moves per unit nudge</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>$L$</td>
+      <td>none: it is the loss</td>
+      <td>—</td>
+      <td>—</td>
+      <td>$1$ (the start)</td>
+    </tr>
+    <tr>
+      <td>$e$</td>
+      <td>$L = e^2$</td>
+      <td>$1$</td>
+      <td>$\times\, 2e = -6$</td>
+      <td>$-6$</td>
+    </tr>
+    <tr>
+      <td>$p$</td>
+      <td>$e = p - y$</td>
+      <td>$-6$</td>
+      <td>$\times\, 1$</td>
+      <td>$-6$</td>
+    </tr>
+    <tr>
+      <td>$u$</td>
+      <td>$p = u + b$</td>
+      <td>$-6$</td>
+      <td>$\times\, 1$</td>
+      <td>$-6$</td>
+    </tr>
+    <tr>
+      <td>$b$</td>
+      <td>$p = u + b$</td>
+      <td>$-6$</td>
+      <td>$\times\, 1$</td>
+      <td><strong>$-6$</strong></td>
+    </tr>
+    <tr>
+      <td>$w$</td>
+      <td>$u = w \times x$</td>
+      <td>$-6$</td>
+      <td>$\times\, x = 2$</td>
+      <td><strong>$-12$</strong></td>
+    </tr>
+    <tr>
+      <td>$x$</td>
+      <td>$u = w \times x$</td>
+      <td>$-6$</td>
+      <td>$\times\, w = 3$</td>
+      <td>$-18$</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Check by nudging.</strong> Raise each knob by $0.001$, rerun the model, and see how much the loss moves per unit of nudge:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+w: 3 \to 3.001:\quad \text{loss} &= 9 \to 8.988004, & \text{per unit} &= (8.988004 - 9) \,/\, 0.001 = -11.996 \\
+b: 1 \to 1.001:\quad \text{loss} &= 9 \to 8.994001, & \text{per unit} &= (8.994001 - 9) \,/\, 0.001 = -5.999
+\end{aligned}
+$$
+</div>
+<p>Compare one-sided vs. centred nudge on $w$ with $h = 0.001$:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+\text{one-sided} &= \frac{L(3.001) - L(3)}{0.001} = \frac{8.988004 - 9}{0.001} = -11.996 \\[6pt]
+\text{centred} &= \frac{L(3.001) - L(2.999)}{0.002} = \frac{8.988004 - 9.012004}{0.002} = -12.000
+\end{aligned}
+$$
+</div>
+<p>Backprop's local-slope rules, like $2a$ for a square, are those limits already worked out by hand, which is why backprop is exact and nudging is only very close.</p>
+
+<p><strong>What the slopes mean.</strong> Both are negative, so raising either knob lowers the loss, and $w$ matters twice as much as $b$ because it gets multiplied by $x = 2$. One gradient-descent step from 1.1 with learning rate $0.01$ moves $w$ to $3 - 0.01(-12) = 3.12$ and $b$ to $1 - 0.01(-6) = 1.06$, raising $p$ from $7$ to $7.30$ and cutting the loss from $9$ down to $7.29$.</p>
+
+<p><strong>Why the slopes are added (<code>+=</code>).</strong> In the minimal code below, the square is written as $L = e \times e$, so $e$ feeds the multiply twice, and each branch sends back the other input:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+\text{from the first branch} &= e = -3 \\
+\text{from the second branch} &= e = -3 \\
+\text{total} &= -3 + (-3) = -6 = 2e
+\end{aligned}
+$$
+</div>
+<p>Overwriting (<code>=</code>) instead of adding (<code>+=</code>) gives $-3$, half the right answer.</p>
+
+<h2>See It Happen: Why Backprop Matters (The Cost)</h2>
+<p>Both ways of getting every slope were timed on a small network: $10$ inputs, one hidden layer using $\tanh$ (a function that squashes any number into the range $-1$ to $1$), one output, $32$ examples. Growing the hidden layer from $10$ to $10{,}000$ units takes the model from $121$ to $120{,}001$ knobs.</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 680 185" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="185" rx="6" fill="#ffffff"/>
+    <text x="340" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="sans-serif">Time to Compute All Slopes at 120,001 Knobs (NumPy on CPU, Log Scale Intuition)</text>
+
+    <!-- Backprop bar -->
+    <text x="30" y="64" font-size="11.5" font-weight="700" fill="#15803d" font-family="sans-serif">Backpropagation (~1 extra sweep)</text>
+    <rect x="30" y="72" width="14" height="24" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+    <text x="54" y="88" font-size="11.5" font-weight="700" fill="#15803d" font-family="sans-serif">3.4 milliseconds</text>
+
+    <!-- Nudging bar -->
+    <text x="30" y="124" font-size="11.5" font-weight="700" fill="#991b1b" font-family="sans-serif">Finite-Difference Nudging (1 extra run per knob)</text>
+    <rect x="30" y="132" width="615" height="24" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+    <text x="337" y="148" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b" font-family="sans-serif">~3.5 minutes (~62,000&times; slower!)</text>
+
+    <text x="340" y="174" text-anchor="middle" font-size="10.5" fill="#475569" font-family="sans-serif">At every tested size (121 to 120,001 knobs), both methods' slopes agreed to within 0.001%. An LLM has billions of knobs.</text>
+  </svg>
+  <figcaption>Nudging grows linearly with the number of knobs; backprop stays around two forward passes' worth of work.</figcaption>
+</figure>
+
+<h2>The Numbers That Matter</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Number</th>
+      <th>What it controls</th>
+      <th>Rule of thumb</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Backward-pass cost</strong></td>
+      <td>Time per training step</td>
+      <td>About $2\times$ the forward pass. A forward pass costs about $2$ operations per knob per token (one multiply, one add; Kaplan et al., 2020); adding the backward pass gives about $6$, so total training compute $\approx 6 \times \text{knobs} \times \text{tokens}$.</td>
+    </tr>
+    <tr>
+      <td><strong>Memory for slopes</strong></td>
+      <td>One stored slope per knob</td>
+      <td>Same size as the model itself. A $7$-billion-knob model in 16-bit numbers needs $14\text{ GB}$ for slopes alone. Adam keeps two more numbers per knob (see 2.1).</td>
+    </tr>
+    <tr>
+      <td><strong>Saved values</strong></td>
+      <td>What the backward pass needs from the forward pass</td>
+      <td>A multiply needs the other input; a square needs its input. Grows with batch size, sequence length, and number of layers. PyTorch saves them automatically.</td>
+    </tr>
+    <tr>
+      <td><strong>Gradient checkpointing</strong></td>
+      <td>Trades time for memory</td>
+      <td>Keep only some saved values and recompute the rest during the backward pass. Chen et al. (2016) cut a $1{,}000$-layer network from $48\text{ GB}$ to $7\text{ GB}$ for about $30\%$ more running time.</td>
+    </tr>
+    <tr>
+      <td><strong>Gradient clipping (max norm)</strong></td>
+      <td>Caps the overall size of all slopes before each step</td>
+      <td>The <em>norm</em> is the overall length of all slopes together (square root of the sum of squares). If it exceeds the cap, every slope is scaled down by the same factor, keeping the direction. <code>1.0</code> is the common LLM setting (LLaMA used <code>1.0</code>).</td>
+    </tr>
+    <tr>
+      <td><strong>Nudge size for checking</strong></td>
+      <td>Accuracy of a gradient check</td>
+      <td>Use the centred nudge $\frac{f(a+h) - f(a-h)}{2h}$ with $h \approx 10^{-5}$. Compare with backprop's slope as a relative error: $\le 10^{-7}$ is correct; $> 10^{-2}$ is probably a bug (CS231n notes).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Vanishing slopes.</strong> Early layers barely learn because multiplying many local slopes below $1$ shrinks the product toward $0$ (sigmoid's max slope is $0.25$; ten of them give $0.25^{10} \approx 0.000001$). Fixed by ReLU/GELU (1.7), residual connections, and normalization (1.6).</li>
+  <li><strong>Exploding slopes.</strong> The loss suddenly becomes <code>NaN</code> ("not a number"). It's the same product, with local slopes above $1$. Clip the gradient at <code>1.0</code> and lower the learning rate.</li>
+  <li><strong>Overwriting instead of adding (<code>=</code> vs <code>+=</code>).</strong> Any value feeding two branches (like $e \times e$) loses earlier branch slopes when overwritten. Always accumulate with <code>+=</code>.</li>
+  <li><strong>Forgetting <code>optimizer.zero_grad()</code> or breaking the graph.</strong> PyTorch adds new slopes onto existing <code>.grad</code> buffers unless cleared each step; conversely, calling <code>.detach()</code>, <code>.item()</code>, or <code>torch.no_grad()</code> during training cuts the autograd graph so knobs stop updating.</li>
+  <li><strong>Trusting a hand-written backward pass.</strong> Training is just slightly worse than expected, with no error message, because one local slope somewhere is wrong. Compare against centred nudging on a tiny model before training.</li>
+  <li><strong>Expecting exact equality.</strong> A slope check fails even though the code is right, because two numbers differ in the twelfth decimal place. Computers store numbers in binary, where most decimals have no exact form: $0.8$ is stored as $0.80000000000000004\dots$, so <code>1 - 0.8</code> prints as <code>0.19999999999999996</code>. Compare with a tolerance instead: relative error or <code>math.isclose</code>.</li>
+</ul>
+
+
+
+<h2>Minimal Code</h2>
+<p>A tiny scalar autograd engine implementing the forward-time local-slope pattern used by <code>microgpt</code>, verified on the worked example.</p>
+<pre><code>class Value:
+    def __init__(self, data, parents=(), local=()):
+        self.data = float(data)
+        self.grad = 0.0
+        self.parents = parents
+        self.local = local
+
+    def __add__(self, other):
+        other = other if isinstance(other, Value) else Value(other)
+        return Value(self.data + other.data, (self, other), (1.0, 1.0))
+
+    def __mul__(self, other):
+        other = other if isinstance(other, Value) else Value(other)
+        return Value(self.data * other.data, (self, other), (other.data, self.data))
+
+    def __sub__(self, other):
+        return self + (other * -1.0 if isinstance(other, Value) else Value(-other))
+
+    def backward(self):
+        topo, seen = [], set()
+        def visit(v):
+            if id(v) not in seen:
+                seen.add(id(v))
+                for p in v.parents:
+                    visit(p)
+                topo.append(v)
+        visit(self)
+        self.grad = 1.0
+        for v in reversed(topo):
+            for p, loc in zip(v.parents, v.local):
+                p.grad += v.grad * loc              # += adds across branches!
+
+w, b, x, y = Value(3), Value(1), Value(2), Value(10)
+e = (w * x + b) - y
+loss = e * e                                        # e feeds both sides of multiply
+loss.backward()
+print(f"L={loss.data}, dL/dw={w.grad}, dL/db={b.grad}")  # L=9.0, dL/dw=-12.0, dL/db=-6.0</code></pre>
+<p><strong>Key Takeaways:</strong> using <code>+=</code> (not <code>=</code>) when accumulating into <code>p.grad</code>, and putting a trailing comma on one-item tuples like <code>(self,)</code> for single-input operations such as <code>tanh()</code>.</p>
+
+<h2>Going Deeper</h2>
+<ol>
+  <li><strong>Add <code>tanh</code>.</strong> Write a <code>tanh()</code> method on <code>Value</code>. Its local slope is $1 - \tanh(a)^2$, and since the forward pass already computed $t = \tanh(a)$, that is just <code>1 - t*t</code>. Check: $z = \tanh(w \cdot x + b)$ with $w = 0.5,\; x = 1,\; b = 0$ should give $z = 0.4621$ and $\frac{dz}{dw} = 0.7864$. Confirm with a centred nudge. (Remember the trailing comma in single-item tuples: <code>(self,)</code>.)</li>
+  <li><strong>Break it on purpose.</strong> Change <code>+=</code> to <code>=</code> in <code>backward()</code> and rerun on the worked example. Which slopes go wrong, by how much, and why?</li>
+  <li><strong>Train with it.</strong> Use the worked example's model and its single data point: $p = w \cdot x + b$, $L = (p - y)^2$, with $x = 2$ and $y = 10$. Starting from $w = 3,\; b = 1$, run $100$ gradient-descent steps with learning rate $0.01$: each step builds fresh <code>Value</code> nodes (so slopes start at $0$), calls <code>backward()</code>, and updates $w$ and $b$. The run should land on $w = 4.2,\; b = 1.6$ with loss $\approx 0$. Many pairs satisfy $2w + b = 10$; why this one?</li>
+</ol>
+
+<details>
+  <summary>Click to reveal solutions</summary>
+  <ol>
+    <li><strong><code>tanh()</code> check:</strong> <code>t = math.tanh(self.data); return Value(t, (self,), (1 - t*t,))</code>. At $w = 0.5, x = 1, b = 0$: $z = \tanh(0.5) = 0.462117$ and $dz/dw = 1 - 0.462117^2 = 0.786448$, matching the centred nudge $(h = 10^{-5})$.</li>
+    <li><strong><code>+=</code> changed to <code>=</code>:</strong> Because $L = e \times e$ uses $e$ twice, overwriting drops the first branch and halves $\partial L/\partial e$ from $-6$ to $-3$. That halves every upstream slope too: $\partial L/\partial b = -3$ (instead of $-6$) and $\partial L/\partial w = -6$ (instead of $-12$).</li>
+    <li><strong>Why $(4.2, 1.6)$?</strong> On the solution line $2w + b = 10$, the loss is $0$ and the slope is $0$, so nothing pushes $(w, b)$ sideways toward $(5, 0)$ or $(3, 4)$. Because $\partial L/\partial w$ is always $2\times$ as large as $\partial L/\partial b$, gradient descent walks straight down the canyon wall perpendicular to $2w + b = 10$ from $(3, 1)$ to $(4.2, 1.6)$. Big models face the same situation at huge scale: many knob settings fit the training data, and where training starts decides which one it finds.</li>
+  </ol>
+</details>
+
+<h2>Flashcards (Anki Ready)</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Front</th>
+      <th>Back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Why not get the slopes by nudging each knob?</td>
+      <td>It costs one extra run of the model per knob, per step. Backprop gets every slope in one backward sweep, about $2$ forward passes' worth of work.</td>
+    </tr>
+    <tr>
+      <td>What is a local slope? Give it for add, multiply, and square.</td>
+      <td>How much one step's output moves when one input moves. Add: $1$. Multiply: the other input. Square: $2a$.</td>
+    </tr>
+    <tr>
+      <td>State the chain rule in words.</td>
+      <td>The slope of the loss at a value $=$ the slope at the next step $\times$ that step's local slope. If the value feeds several steps, add their contributions.</td>
+    </tr>
+    <tr>
+      <td>Why must the forward pass save its intermediate values?</td>
+      <td>The local slopes depend on them: a multiply needs the other input, a square needs its input.</td>
+    </tr>
+    <tr>
+      <td>$p = w \cdot x + b$, $L = (p - y)^2$, with $w = 3, b = 1, x = 2, y = 10$. What are $\frac{\partial L}{\partial w}$ and $\frac{\partial L}{\partial b}$?</td>
+      <td>$-12$ and $-6$. ($L = 9$, $\frac{\partial L}{\partial e} = -6$, then $\times x$ for $w$ and $\times 1$ for $b$.)</td>
+    </tr>
+    <tr>
+      <td>Why do slopes vanish in deep networks?</td>
+      <td>Backprop multiplies many local slopes; if most are below $1$ the product shrinks toward $0$. Sigmoid's slope is at most $0.25$; ten of them give about $0.000001$.</td>
+    </tr>
+    <tr>
+      <td>Where does training compute $\approx 6 \times \text{knobs} \times \text{tokens}$ come from?</td>
+      <td>The forward pass costs about $2$ operations per knob per token; the backward pass about twice that. $2 + 4 = 6$.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Sources</h2>
+<ul>
+  <li>Rumelhart, Hinton, Williams (1986). <em>Learning representations by back-propagating errors</em>. Nature 323, 533–536.</li>
+  <li>Kaplan et al. (2020). <em>Scaling Laws for Neural Language Models</em> (Section 2.1: ~2 FLOPs/param/token forward).</li>
+  <li>Chen, Xu, Zhang, Guestrin (2016). <em>Training Deep Nets with Sublinear Memory Cost</em> (gradient checkpointing).</li>
+  <li>Touvron et al. (2023). <em>LLaMA: Open and Efficient Foundation Language Models</em> (gradient clipping at 1.0).</li>
+  <li>CS231n notes (gradient checks, centred nudge, $h$ and error thresholds); PyTorch Autograd mechanics; Karpathy <code>microgpt</code> &amp; <code>micrograd</code>.</li>
+</ul>
+
+</body>
+</html>

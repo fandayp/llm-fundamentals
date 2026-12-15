@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.4 Learning-Rate Schedules — Concept Notes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --code-bg: #1e293b;
+    --code-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+  }
+  .meta {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+  li { margin-bottom: 0.45rem; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .callout strong { color: var(--accent); }
+  .math-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.93rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 1.1rem 1.25rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  p code, li code, td code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  .figure figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0;
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  details[open] summary { margin-bottom: 0.75rem; }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Level 2: Training and Running Modern Models</div>
+  <h1>2.4 Learning-Rate Schedules</h1>
+  <div class="meta">Dec 5&ndash;6, 2026 &middot; Builds on: 1.1 Loss and gradient descent, 2.1 Adam and AdamW &middot; Next: 2.5 KV cache and quantization</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<p>A <strong>learning-rate schedule</strong> is the rule that changes the step size over the course of training. Big steps early cover ground fast; small steps late let the knobs settle into the bottom of the valley instead of bouncing around from batch noise. Most schedules pair a short <strong>warmup</strong> at the start with a <strong>decay</strong> toward the end. The classic LLM recipe is warmup followed by a <strong>cosine decay</strong> to $10\%$ of the peak, but two newer defaults have largely replaced it: <strong>linear decay to zero</strong> (which <code>microgpt</code> uses) and <strong>WSD (Warmup–Stable–Decay)</strong>, which holds the peak rate steady so a run can be stopped or extended without restarting from scratch.</p>
+
+<h2>Key Terms</h2>
+<ul>
+  <li><strong>Learning-rate schedule.</strong> The rule that gives the step size at each training step $t$, written as the peak learning rate times a multiplier $m(t)$ between $0$ and $1$.</li>
+  <li><strong>Peak learning rate ($\eta_{\text{peak}}$).</strong> The largest step size the schedule reaches. It remains the single most important hyperparameter to tune, and each schedule shape has its own best peak.</li>
+  <li><strong>Warmup ($W$).</strong> The first few hundred or thousand steps, during which the learning rate climbs linearly from near $0$ up to $\eta_{\text{peak}}$.</li>
+  <li><strong>Decay (cooldown / annealing).</strong> The phase where the learning rate falls toward its final value so the knobs can settle below the mini-batch noise floor.</li>
+  <li><strong>WSD (Warmup–Stable–Decay).</strong> A three-phase schedule: linear warmup, a flat plateau at $\eta_{\text{peak}}$, and a short linear cooldown over the final $10\%$–$20\%$ of steps.</li>
+</ul>
+
+<h2>Changing the Step Size During Training</h2>
+<p><strong>A fixed step size is a compromise.</strong> Large steps make fast progress across the loss landscape, but mini-batch gradient noise keeps the knobs bouncing around the valley floor, so loss stalls at a level set by that noise. Small steps settle closer to the bottom, but crawl on the way there. A schedule provides both: big strides while far away, tiny steps near the finish.</p>
+
+<p><strong>Why warm up at all?</strong> At step $0$, weights are random and Adam's running averages $m$ and $v$ (2.1) rest on only a handful of noisy slopes. Taking a full-size step immediately can throw the weights into a bad region or cause early <code>NaN</code>s; ramping up linearly lets $v$ stabilize first.</p>
+
+<p><strong>How the field got here:</strong></p>
+<ul>
+  <li><strong>Constant rate:</strong> Simple for quick tests, but never settles below the noise floor.</li>
+  <li><strong>Step decay (ResNet, 2015):</strong> Divide the rate by $10$ at hand-picked milestones. Works, but requires guessing drop points and causes sudden lurches.</li>
+  <li><strong>Warmup + inverse square root (Transformer, 2017):</strong> Warmed up over 4,000 steps, then shrank by $1 / \sqrt{t}$. Warmup stuck; the slow tail mostly didn't.</li>
+  <li><strong>Warmup + cosine to $10\%$:</strong> Smooth LLM default for years, but requires committing to the total step count $T$ upfront—stop early and the model is under-decayed; extending it requires restarting the schedule.</li>
+  <li><strong>Linear to $0$ and WSD (2024–2026):</strong> Decaying all the way to $0$ beats stopping at $10\%$, and WSD separates the stable training phase from the cooldown so one long run can branch into checkpoints at any length.</li>
+</ul>
+
+<figure class="figure">
+  <svg viewBox="0 0 660 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="660" height="250" rx="6" fill="#ffffff"/>
+    <!-- Axes -->
+    <line x1="65" y1="205" x2="625" y2="205" stroke="#475569" stroke-width="1.5"/>
+    <line x1="65" y1="25" x2="65" y2="205" stroke="#475569" stroke-width="1.5"/>
+    <!-- Grid / reference lines -->
+    <line x1="65" y1="45" x2="625" y2="45" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4,4"/>
+    <line x1="65" y1="189" x2="625" y2="189" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4,4"/>
+    <!-- Vertical markers: W=100 (x=121), T-D=800 (x=513), T=1000 (x=625) -->
+    <line x1="121" y1="25" x2="121" y2="205" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,3"/>
+    <line x1="513" y1="25" x2="513" y2="205" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,3"/>
+
+    <!-- Y labels -->
+    <text x="58" y="49" text-anchor="end" font-size="11" fill="#475569" font-family="sans-serif">1.0</text>
+    <text x="58" y="193" text-anchor="end" font-size="11" fill="#475569" font-family="sans-serif">0.1</text>
+    <text x="58" y="209" text-anchor="end" font-size="11" fill="#475569" font-family="sans-serif">0.0</text>
+    <text x="20" y="115" text-anchor="middle" font-size="12" fill="#334155" font-family="sans-serif" transform="rotate(-90 20 115)">Multiplier m(t)</text>
+
+    <!-- X labels -->
+    <text x="65" y="222" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">0</text>
+    <text x="121" y="222" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">100 (W)</text>
+    <text x="345" y="222" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">500</text>
+    <text x="513" y="222" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">800 (T&minus;D)</text>
+    <text x="625" y="222" text-anchor="middle" font-size="11" fill="#475569" font-family="sans-serif">1000 (T)</text>
+    <text x="345" y="242" text-anchor="middle" font-size="12" fill="#334155" font-family="sans-serif">Training step t</text>
+
+    <!-- Linear to 0 (microgpt): (65,45) -> (625,205) -->
+    <line x1="65" y1="45" x2="625" y2="205" stroke="#64748b" stroke-width="2.2" stroke-dasharray="6,4"/>
+
+    <!-- Cosine to 10%: warmup (65,205)->(121,45), then smooth cosine to (625,189) -->
+    <path d="M 65,205 L 121,45 C 245,45 450,189 625,189" fill="none" stroke="#2563eb" stroke-width="2.6"/>
+
+    <!-- WSD: warmup (65,205)->(121,45), flat to (513,45), linear to (625,205) -->
+    <polyline points="65,205 121,45 513,45 625,205" fill="none" stroke="#16a34a" stroke-width="2.6"/>
+
+    <!-- Legend -->
+    <rect x="215" y="10" width="380" height="24" rx="4" fill="#f8fafc" stroke="#e2e8f0"/>
+    <line x1="226" y1="22" x2="248" y2="22" stroke="#64748b" stroke-width="2.2" stroke-dasharray="5,3"/>
+    <text x="254" y="26" font-size="11" fill="#334155" font-family="sans-serif">Linear to 0</text>
+    <line x1="330" y1="22" x2="352" y2="22" stroke="#2563eb" stroke-width="2.6"/>
+    <text x="358" y="26" font-size="11" fill="#1d4ed8" font-family="sans-serif">Cosine to 10%</text>
+    <line x1="455" y1="22" x2="477" y2="22" stroke="#16a34a" stroke-width="2.6"/>
+    <text x="483" y="26" font-size="11" fill="#15803d" font-family="sans-serif">WSD (20% decay)</text>
+  </svg>
+  <figcaption>Multiplier $m(t)$ over $T = 1{,}000$ steps with $W = 100$ warmup steps and $D = 200$ WSD cooldown steps. Notice how WSD stays at $1.0$ until step $800$, then drops sharply to $0$.</figcaption>
+</figure>
+
+<div class="callout">
+  <strong>Explain it to a friend:</strong> "Picture searching for the lowest spot in a dark, bumpy field. Big strides first reach the right valley, then shorter and shorter steps prevent overshooting the bottom. A learning-rate schedule is simply the plan for how the stride shrinks."
+</div>
+
+<h2>How It Works</h2>
+<p>At every step $t$, multiply the peak learning rate $\eta_{\text{peak}}$ by a schedule multiplier $m(t) \in [0, 1]$:</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+\eta_t &= \eta_{\text{peak}} \cdot m(t) \\[8pt]
+m_{\text{warmup}}(t) &= \frac{t + 1}{W} \qquad \text{for } t < W \\[8pt]
+m_{\text{linear}}(t) &= 1 - \frac{t}{T} \\[8pt]
+m_{\text{cosine}}(t) &= m_{\text{end}} + (1 - m_{\text{end}}) \cdot \frac{1}{2}\big(1 + \cos(\pi p)\big), \qquad p = \frac{t - W}{T - W} \\[8pt]
+m_{\text{WSD}}(t) &= \begin{cases} 1 & W \le t < T - D \\ \dfrac{T - t}{D} & t \ge T - D \end{cases}
+\end{aligned}
+$$
+</div>
+
+<p><strong>Line by line, in words:</strong></p>
+<ul>
+  <li><strong>Warmup ($m_{\text{warmup}}$):</strong> climbs linearly from $1/W$ at $t = 0$ to $1$ at $t = W - 1$. Using $t + 1$ avoids wasting step $0$ on an exact zero learning rate.</li>
+  <li><strong>Linear to zero ($m_{\text{linear}}$):</strong> straight line from $1$ down to $0$ across $T$ steps (used in <code>microgpt</code>).</li>
+  <li><strong>Cosine ($m_{\text{cosine}}$):</strong> traces half a cosine wave from $1$ down to $m_{\text{end}}$ (typically $0.1$) as progress $p$ runs from $0$ to $1$ after warmup.</li>
+  <li><strong>WSD ($m_{\text{WSD}}$):</strong> holds at $1$ after warmup until step $T - D$, then falls linearly to $0$ over the final $D$ steps.</li>
+</ul>
+
+<h3>Worked Example by Hand</h3>
+<p>Take <code>microgpt</code>'s budget of $T = 1{,}000$ steps and $\eta_{\text{peak}} = 0.01$, with $W = 100$ warmup steps and $D = 200$ decay steps (so WSD starts decaying at step $800$), and $m_{\text{end}} = 0.1$ for cosine:</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+\text{linear, step 500:}\quad \eta &= 0.01 \times \left(1 - \frac{500}{1000}\right) = 0.01 \times 0.5 = 0.005 \\[10pt]
+\text{cosine, step 500:}\quad p &= \frac{500 - 100}{900} = 0.444, \qquad \cos(\pi \times 0.444) = 0.174 \\
+m &= 0.1 + 0.9 \times \frac{1 + 0.174}{2} = 0.1 + 0.9 \times 0.587 = 0.628 \\
+\eta &= 0.01 \times 0.628 = 0.00628 \\[10pt]
+\text{WSD, step 900:}\quad m &= \frac{1000 - 900}{200} = 0.5 \qquad \text{(decay began at step 800)} \\
+\eta &= 0.01 \times 0.5 = 0.005
+\end{aligned}
+$$
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Step $t$</th>
+      <th>Linear to $0$ (<code>microgpt</code>)</th>
+      <th>Warmup + Cosine to $10\%$</th>
+      <th>WSD ($W=100, D=200$)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>$0$</td>
+      <td>$0.01$</td>
+      <td>$0.0001$</td>
+      <td>$0.0001$</td>
+    </tr>
+    <tr>
+      <td>$100$</td>
+      <td>$0.009$</td>
+      <td>$0.01$</td>
+      <td>$0.01$</td>
+    </tr>
+    <tr>
+      <td>$500$</td>
+      <td>$0.005$</td>
+      <td>$0.00628$</td>
+      <td>$0.01$</td>
+    </tr>
+    <tr>
+      <td>$900$</td>
+      <td>$0.001$</td>
+      <td>$0.00127$</td>
+      <td>$0.005$</td>
+    </tr>
+    <tr>
+      <td>$999$</td>
+      <td>$0.00001$</td>
+      <td>$0.001$</td>
+      <td>$0.00005$</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>The Numbers That Matter</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Setting</th>
+      <th>What it controls</th>
+      <th>Typical values</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Peak learning rate</strong></td>
+      <td>Largest step size</td>
+      <td><code>microgpt</code>: <code>0.01</code>. Llama 3 405B: $8 \times 10^{-5}$. Bigger models need smaller peaks, and switching schedules requires re-tuning the peak.</td>
+    </tr>
+    <tr>
+      <td><strong>Warmup length ($W$)</strong></td>
+      <td>Duration of initial climb</td>
+      <td><code>microgpt</code>: none. Original Transformer: 4,000 steps. Llama 3 405B: 8,000 steps out of 1.2M ($< 1\%$ of training).</td>
+    </tr>
+    <tr>
+      <td><strong>Final learning rate</strong></td>
+      <td>How far decay goes</td>
+      <td>Classic cosine stops at $10\%$ of peak. Llama 3 405B decayed to $1\%$, then annealed to $0$ over its final 40M tokens. Linear decay to $0$ beat $10\%$ cosine by ~60% compute savings on a 610M model (Bergsma et al., ICLR 2025).</td>
+    </tr>
+    <tr>
+      <td><strong>WSD decay share ($D/T$)</strong></td>
+      <td>Fraction spent cooling down</td>
+      <td>$10\%$ to $20\%$ of total steps; a $20\%$ cooldown matched cosine in H&auml;gele et al. (2024).</td>
+    </tr>
+    <tr>
+      <td><strong>Total steps ($T$)</strong></td>
+      <td>Upfront length commitment</td>
+      <td>Cosine and linear require fixing $T$ before step $0$. WSD only fixes $D$; the stable phase can run indefinitely.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Comparing schedules at one shared peak LR.</strong> <em>Symptom:</em> one schedule looks worse only because the chosen peak favored another. <em>Cause:</em> each shape spends a different fraction of training at high rates (a constant rate needs a ~3&times; smaller peak than decaying schedules). <em>Fix:</em> tune $\eta_{\text{peak}}$ independently for each schedule.</li>
+  <li><strong>Judging a WSD run before its cooldown.</strong> <em>Symptom:</em> WSD's validation loss looks noticeably worse than cosine's mid-run and gets abandoned early. <em>Cause:</em> WSD sits at full peak LR until step $T - D$, so mini-batch noise keeps the loss elevated until the final cooldown drop (~0.09 nats in a 2-layer test). <em>Fix:</em> only compare checkpoints <em>after</em> running the cooldown.</li>
+  <li><strong>Restarting the schedule on checkpoint resume.</strong> <em>Symptom:</em> loss spikes right after reloading a saved checkpoint. <em>Cause:</em> the scheduler reset to $t = 0$, warming back up to full peak LR late in training. <em>Fix:</em> always save and restore <code>scheduler.state_dict()</code> (or the global step counter) alongside model and optimizer states.</li>
+  <li><strong>Calling <code>scheduler.step()</code> once per epoch instead of per step.</strong> <em>Symptom:</em> learning rate stays near zero for the entire run. <em>Cause:</em> step-based schedules expect $W$ and $T$ in optimizer steps, not epochs. <em>Fix:</em> call <code>scheduler.step()</code> right after every <code>optimizer.step()</code>.</li>
+</ul>
+
+
+
+<h2>Minimal Code</h2>
+<p>All three schedules in one plain-Python function. The cosine branch matches PyTorch's <code>SequentialLR(LambdaLR, CosineAnnealingLR)</code> to within $2 \times 10^{-16}$ across all 1,000 steps.</p>
+<pre><code>import math
+
+def lr_at(step, peak, total, kind, warmup=100, decay_frac=0.2, final=0.1):
+    if kind == "linear":                                   # microgpt: straight down to 0
+        return peak * (1 - step / total)
+    if step < warmup:                                      # climb from near 0 to peak
+        return peak * (step + 1) / warmup
+    if kind == "cosine":                                   # half-cosine down to final * peak
+        p = (step - warmup) / (total - warmup)
+        return peak * (final + (1 - final) * 0.5 * (1 + math.cos(math.pi * p)))
+    if kind == "wsd":                                      # hold peak, then linear cooldown
+        start = total - int(decay_frac * total)
+        return peak if step < start else peak * (total - step) / (total - start)
+
+for s in (0, 100, 500, 900, 999):
+    print(s, [round(lr_at(s, 0.01, 1000, k), 5) for k in ("linear", "cosine", "wsd")])
+
+# 0   [0.01, 0.0001, 0.0001]
+# 100 [0.009, 0.01, 0.01]
+# 500 [0.005, 0.00628, 0.01]
+# 900 [0.001, 0.00127, 0.005]
+# 999 [1e-05, 0.001, 5e-05]
+
+# In a PyTorch loop, before each opt.step():
+#     for g in opt.param_groups:
+#         g["lr"] = lr_at(step, 0.01, 1000, "wsd")</code></pre>
+<p><strong>Key Takeaways:</strong> the <code>+ 1</code> in <code>(step + 1) / warmup</code>. Writing <code>step / warmup</code> sets the learning rate to exact $0$ on step $0$, wasting the entire first forward and backward pass.</p>
+
+<h2>Going Deeper</h2>
+<ol>
+  <li><strong>By hand.</strong> Using the worked example's settings ($T = 1{,}000,\; \eta_{\text{peak}} = 0.01,\; W = 100,\; D = 200,\; m_{\text{end}} = 0.1$), compute all three learning rates at steps $250$ and $950$, then verify with <code>lr_at</code>.</li>
+  <li><strong>The noise floor.</strong> Generate 1,000 points with $x \sim \text{Uniform}(-1, 1)$ and $y = 2x + 1 + 0.1\epsilon$. Fit $w$ and $b$ with mini-batches of 8 for 500 steps at $\eta_{\text{peak}} = 0.3$: once with a constant rate and once with linear decay to $0$. Compare how far each final loss sits above the exact least-squares optimum (<code>np.linalg.lstsq</code>), averaged over 20 seeds.</li>
+  <li><strong>Stopping a WSD run.</strong> Using the same regression setup, run 300 steps at constant $\eta = 0.3$, then run 60 more steps either staying at $0.3$ or decaying linearly to $0$. How much closer to the optimum does the 60-step cooldown get?</li>
+</ol>
+
+<details>
+  <summary>Click to reveal solutions</summary>
+  <ol>
+    <li><strong>Steps 250 and 950:</strong> At step $250$: linear $= 0.0075$, cosine $= 0.0094$, WSD $= 0.01$. At step $950$: linear $= 0.0005$, cosine $= 0.00107$, WSD $= 0.0025$.</li>
+    <li><strong>Noise floor (20-seed mean above optimum):</strong> Constant LR finishes $6.7 \times 10^{-4}$ above the optimum; linear decay to $0$ finishes $4.1 \times 10^{-5}$ above—about $16\times$ closer in the same 500 steps.</li>
+    <li><strong>WSD cooldown:</strong> Holding at $0.3$ finishes $3.0 \times 10^{-4}$ above the optimum; a 60-step linear cooldown finishes $1.1 \times 10^{-4}$ above—nearly $3\times$ closer from the same 60 steps.</li>
+  </ol>
+</details>
+
+<h2>Flashcards (Anki Ready)</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Front</th>
+      <th>Back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Why use a learning-rate schedule instead of a constant rate?</td>
+      <td>Large early steps cover ground fast; small late steps let knobs settle below the mini-batch noise floor.</td>
+    </tr>
+    <tr>
+      <td>Why do AdamW runs use a linear warmup at the start?</td>
+      <td>Early in training, weights are random and Adam's $v$ estimate rests on only a few slopes, so full-size steps risk instability or NaNs.</td>
+    </tr>
+    <tr>
+      <td>What is the main drawback of a cosine decay schedule?</td>
+      <td>The total step count $T$ must be fixed upfront; stopping early leaves the model under-decayed and extending requires restarting the schedule.</td>
+    </tr>
+    <tr>
+      <td>How does WSD (Warmup–Stable–Decay) solve cosine's limitation?</td>
+      <td>It holds the peak LR flat after warmup and runs a short ($10\%$–$20\%$) linear cooldown only when training stops, allowing checkpoints to branch at any length.</td>
+    </tr>
+    <tr>
+      <td>Why does a WSD run look worse than cosine mid-training?</td>
+      <td>Because it is still at full peak LR and bouncing in the noise floor; its big loss drop happens during the final cooldown.</td>
+    </tr>
+    <tr>
+      <td>What did Bergsma et al. (ICLR 2025) find about decaying to $0$ vs. $10\%$?</td>
+      <td>Linear decay all the way to $0$ (<code>microgpt</code>'s schedule) beats the classic $10\%$ cosine floor across model sizes.</td>
+    </tr>
+    <tr>
+      <td>Why write <code>(step + 1) / warmup</code> instead of <code>step / warmup</code>?</td>
+      <td>With <code>step / warmup</code>, step $0$ gets an exact learning rate of $0$ and wastes the first update.</td>
+    </tr>
+  </tbody>
+</table>
+
+</body>
+</html>

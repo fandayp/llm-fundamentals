@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.3 Scaling Laws — Concept Notes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --code-bg: #1e293b;
+    --code-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .kicker {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+  }
+  .meta {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+  li { margin-bottom: 0.45rem; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .callout strong { color: var(--accent); }
+  .math-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.93rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 1.1rem 1.25rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  p code, li code, td code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  .figure figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0;
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  details[open] summary { margin-bottom: 0.75rem; }
+  .note-nav {
+    margin-bottom: 1.5rem;
+  }
+  .note-nav a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .note-nav a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ai-disclaimer {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 0 6px 6px 0;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .ai-disclaimer strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+<header>
+  <div class="kicker">Level 2: Training and Running Modern Models</div>
+  <h1>2.3 Scaling Laws</h1>
+  <div class="meta">Dec 5&ndash;6, 2026 &middot; Builds on: 1.1 Loss and gradient descent, 1.4 Tokens and embeddings &middot; Next: 2.4 Learning-rate schedules</div>
+</header>
+<div class="ai-disclaimer" role="note">
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+</div>
+
+
+<p>A <strong>scaling law</strong> is a formula that predicts how low a model's loss (1.1's how-wrong score) will go from how many knobs it has, how many tokens it trains on, and how much computing that costs. The loss falls along a smooth curve as each of them grows, so a handful of small, cheap runs can predict a big, expensive one before it is trained. The best-known result, <strong>Chinchilla</strong> (DeepMind, 2022), says that for a fixed compute budget the knobs and the training tokens should grow together, at about <strong>20 tokens per knob</strong>; the large models before it had been trained on far too little text. Since then most models have been trained well past that point on purpose: a smaller model that reads more text costs more to train but less to run. <code>microgpt</code> sits at the other extreme, with 4,192 knobs and about 7,100 training tokens: under 2 tokens per knob.</p>
+
+<h2>Key Terms</h2>
+<ul>
+  <li><strong>Model size ($N$), data ($D$), and compute ($C$).</strong> $N$ is the total count of learned knobs (including embedding tables), $D$ is the total number of training tokens processed (repeats included), and $C$ is the training budget in floating-point operations (FLOPs), approximated by $C \approx 6ND$.</li>
+  <li><strong>Power law.</strong> A rule of the form $y = a \cdot x^{-k}$: every tenfold increase in $x$ shrinks $y$ by the same factor. On axes with logarithmic scales it is a straight line, which is how scaling laws are fitted.</li>
+  <li><strong>Irreducible loss ($E$).</strong> The floor that no model of any size gets below: the randomness left in the text itself, its entropy. Cross-entropy (1.3) can approach the entropy but never beat it.</li>
+  <li><strong>Compute-optimal (Chinchilla-optimal).</strong> The split of a fixed training compute budget $C$ into $N$ and $D$ that gives the lowest possible loss.</li>
+  <li><strong>Iso-FLOP curve.</strong> A curve tracing final loss across different model sizes $N$ while holding total compute $C$ fixed (smaller models train on more tokens, larger models on fewer).</li>
+  <li><strong>Overtraining.</strong> Training on far more tokens than compute-optimal. It costs more training compute to reach a given loss, but yields a smaller model that is much cheaper to serve at inference time.</li>
+</ul>
+
+<h2>Spending a Fixed Compute Budget</h2>
+<p><strong>The problem.</strong> Training a frontier model costs millions of dollars in GPU hours. Before starting a months-long run, a fundamental trade-off arises: spend the budget on a huge model trained briefly, or on a smaller model trained on far more text? Guessing wrong wastes half the budget.</p>
+<p><strong>How the field got here:</strong></p>
+<ul>
+  <li><strong>Bigger is better (2020–2021):</strong> GPT-3 (175B knobs) and Gopher (280B) were each trained on ~300B tokens—under 2 tokens per knob. Model size exploded while training text barely moved.</li>
+  <li><strong>Kaplan et al. (OpenAI, 2020):</strong> Showed loss follows smooth power laws, but advised growing the model much faster than the data ($N \propto C^{0.73},\; D \propto C^{0.27}$). That skew happened mainly because they excluded embedding parameters while fitting mostly small models; counting every knob gives an exponent near $0.5$ instead (Pearce and Song, 2024).</li>
+  <li><strong>Chinchilla (DeepMind, 2022):</strong> Fitted over 400 models (70M to 16B knobs) and found $N$ and $D$ should scale equally—about <strong>20 tokens per knob</strong>. Their 70B Chinchilla on 1.4T tokens used roughly Gopher's budget and beat the $4\times$ larger Gopher by 7.6 points on MMLU.</li>
+  <li><strong>Inference-aware overtraining (2023–2026):</strong> Chinchilla ignores <em>serving</em> cost. A smaller model that serves millions of users pays back its extra training compute many times over—so labs now train 1B–8B models on 15T–36T tokens (hundreds to thousands of tokens per knob).</li>
+</ul>
+
+<figure class="figure">
+  <svg viewBox="0 0 660 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="660" height="250" rx="6" fill="#ffffff"/>
+    <!-- Axes -->
+    <line x1="65" y1="205" x2="625" y2="205" stroke="#475569" stroke-width="1.5"/>
+    <line x1="65" y1="25" x2="65" y2="205" stroke="#475569" stroke-width="1.5"/>
+    <text x="345" y="238" text-anchor="middle" font-size="12" fill="#334155" font-family="sans-serif">Model size N (log scale: smaller &amp; more tokens &larr; &rarr; larger &amp; fewer tokens)</text>
+    <text x="20" y="115" text-anchor="middle" font-size="12" fill="#334155" font-family="sans-serif" transform="rotate(-90 20 115)">Loss (nats/token)</text>
+
+    <!-- Irreducible floor E = 1.82 -->
+    <line x1="65" y1="186" x2="625" y2="186" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4,4"/>
+    <text x="620" y="180" text-anchor="end" font-size="11" fill="#64748b" font-family="sans-serif">Irreducible floor E = 1.82</text>
+
+    <!-- Iso-FLOP curves (U-shaped valleys moving down-right) -->
+    <!-- C = 1e19 -->
+    <path d="M 95,42 Q 165,96 250,48" fill="none" stroke="#93c5fd" stroke-width="2.4"/>
+    <circle cx="168" cy="70" r="4.5" fill="#2563eb"/>
+    <text x="168" y="36" text-anchor="middle" font-size="11" fill="#1e40af" font-family="sans-serif">10&sup1;&sup9; FLOPs (260M)</text>
+
+    <!-- C = 1e21 -->
+    <path d="M 190,82 Q 285,148 380,92" fill="none" stroke="#60a5fa" stroke-width="2.4"/>
+    <circle cx="285" cy="117" r="4.5" fill="#2563eb"/>
+    <text x="285" y="80" text-anchor="middle" font-size="11" fill="#1e40af" font-family="sans-serif">10&sup2;&sup1; (2.8B)</text>
+
+    <!-- C = 1e23 -->
+    <path d="M 305,114 Q 410,180 515,124" fill="none" stroke="#3b82f6" stroke-width="2.6"/>
+    <circle cx="410" cy="148" r="4.5" fill="#2563eb"/>
+    <text x="415" y="114" text-anchor="middle" font-size="11" fill="#1e40af" font-family="sans-serif">10&sup2;&sup3; (29B)</text>
+
+    <!-- C = 1e25 -->
+    <path d="M 420,136 Q 520,192 615,146" fill="none" stroke="#1d4ed8" stroke-width="2.8"/>
+    <circle cx="520" cy="166" r="4.5" fill="#1d4ed8"/>
+    <text x="530" y="136" text-anchor="middle" font-size="11" fill="#1e3a8a" font-family="sans-serif">10&sup2;&sup5; (310B)</text>
+
+    <!-- Optimal frontier dashed line -->
+    <polyline points="168,70 285,117 410,148 520,166" fill="none" stroke="#ef4444" stroke-width="1.8" stroke-dasharray="5,3"/>
+    <text x="598" y="168" text-anchor="end" font-size="11" font-weight="600" fill="#dc2626" font-family="sans-serif">~20 tok/knob</text>
+
+    <!-- Overtraining callout arrow -->
+    <text x="215" y="172" text-anchor="middle" font-size="11" font-weight="600" fill="#0f766e" font-family="sans-serif">Modern overtraining shifts left</text>
+    <text x="215" y="186" text-anchor="middle" font-size="10.5" fill="#0f766e" font-family="sans-serif">(smaller N, far more tokens)</text>
+  </svg>
+  <figcaption>Iso-FLOP curves from the refitted Chinchilla law ($10^{19}$ to $10^{25}$ FLOPs). Each blue dot marks the compute-optimal minimum (~17–24 tokens/knob). Notice the flat bottoms and diminishing returns as loss approaches $E = 1.82$.</figcaption>
+</figure>
+
+<div class="callout">
+  <strong>Explain it to a friend:</strong> "Imagine studying for an exam with a fixed number of hours. The budget can be split between a bigger brain (more parameters) and reading more textbooks (more tokens). Chinchilla found the sweet spot for training efficiency is roughly 20 tokens per parameter—but when the model will answer millions of questions afterward, it pays to train a smaller, faster brain on far more books."
+</div>
+
+<h2>How It Works</h2>
+<p>Three equations connect budget $C$, model size $N$, training tokens $D$, and final loss $L$:</p>
+
+<div class="math-box">
+$$
+\begin{aligned}
+C &\approx 6ND \\[8pt]
+L(N, D) &= E + \frac{A}{N^\alpha} + \frac{B}{D^\beta} \\[8pt]
+N_{\text{opt}}(C) &= G \left(\frac{C}{6}\right)^a, \qquad D_{\text{opt}}(C) = G^{-1} \left(\frac{C}{6}\right)^b \\[8pt]
+a &= \frac{\beta}{\alpha + \beta}, \qquad b = \frac{\alpha}{\alpha + \beta}, \qquad G = \left(\frac{\alpha A}{\beta B}\right)^{\frac{1}{\alpha + \beta}}
+\end{aligned}
+$$
+</div>
+
+<p><strong>Line by line, in words:</strong></p>
+<ul>
+  <li><strong>First line ($C \approx 6ND$):</strong> Each token costs ~2 FLOPs per knob in the forward pass and ~4 FLOPs per knob in the backward pass (1.2), giving $6$ FLOPs per knob per token.</li>
+  <li><strong>Second line ($L(N, D)$):</strong> $E$ is the irreducible text entropy floor. $A / N^\alpha$ is the model-size penalty; $B / D^\beta$ is the data penalty. The five constants are fitted by regression to real training runs. A 2024 replication (Besiroglu et al.) refitted Chinchilla's runs to $E = 1.82,\; A = 482,\; \alpha = 0.348,\; B = 2085,\; \beta = 0.366$ (nats per token on DeepMind's corpus).</li>
+  <li><strong>Third and fourth lines:</strong> Minimizing $L(N, D)$ along the fixed budget $ND = C/6$ gives $a = 0.513$ and $b = 0.487$ (both $\approx 0.5$). That means $10\times$ more compute buys $\approx 3.2\times$ more knobs and $\approx 3.2\times$ more tokens, keeping the ratio near $D / N \approx 20$.</li>
+  <li><strong>Quick rule of thumb:</strong> Plugging $D = 20N$ into $C = 6ND$ gives $C = 120N^2$, so $N_{\text{opt}} \approx \sqrt{C / 120}$ and $D_{\text{opt}} \approx 20 N_{\text{opt}}$.</li>
+</ul>
+
+<h3>Worked Examples by Hand</h3>
+<p><strong>Example 1: Chinchilla's budget ($C = 5.76 \times 10^{23}$ FLOPs).</strong> Using the 20-tokens rule:</p>
+<div class="math-box">
+$$
+\begin{aligned}
+N_{\text{opt}} &= \sqrt{\frac{5.76 \times 10^{23}}{120}} = \sqrt{4.8 \times 10^{21}} \approx 6.93 \times 10^{10} \;\text{ (69.3B knobs)} \\[6pt]
+D_{\text{opt}} &= 20 \times 6.93 \times 10^{10} \approx 1.39 \times 10^{12} \;\text{ (1.39T tokens)}
+\end{aligned}
+$$
+</div>
+<p>That lands almost directly on DeepMind's actual Chinchilla run: <strong>70B knobs on 1.4T tokens</strong>.</p>
+
+<p><strong>Example 2: <code>microgpt</code> ($N = 4{,}192$ knobs, $D \approx 7{,}100$ tokens across 1,000 steps).</strong></p>
+<div class="math-box">
+$$
+\begin{aligned}
+C_{\text{microgpt}} &= 6 \times 4{,}192 \times 7{,}100 \approx 1.79 \times 10^{8}\text{ FLOPs} \\[6pt]
+N_{\text{opt}} &= \sqrt{\frac{1.79 \times 10^{8}}{120}} \approx 1{,}220\text{ knobs}, \qquad D_{\text{opt}} \approx 24{,}400\text{ tokens}
+\end{aligned}
+$$
+</div>
+<p>By the 20-tokens rule, <code>microgpt</code> is about $3\times$ too big for its short training run (take that loosely: the law was fitted on 70M–16B models on web text, not 4K-knob character models).</p>
+
+<h2>The Numbers That Matter</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Model / Regime</th>
+      <th>Knobs ($N$)</th>
+      <th>Tokens ($D$)</th>
+      <th>Tokens / Knob ($D/N$)</th>
+      <th>Takeaway</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>GPT-3 (2020)</strong></td>
+      <td>175B</td>
+      <td>300B</td>
+      <td>$1.7$</td>
+      <td>Severely undertrained by Chinchilla standards.</td>
+    </tr>
+    <tr>
+      <td><strong>Gopher (2021)</strong></td>
+      <td>280B</td>
+      <td>300B</td>
+      <td>$1.1$</td>
+      <td>Beaten by $4\times$ smaller Chinchilla at same compute.</td>
+    </tr>
+    <tr>
+      <td><strong>Chinchilla (2022)</strong></td>
+      <td>70B</td>
+      <td>1.4T</td>
+      <td>$20$</td>
+      <td>Training-compute-optimal benchmark (~17–24 tok/knob).</td>
+    </tr>
+    <tr>
+      <td><strong>Llama 2 7B (2023)</strong></td>
+      <td>7B</td>
+      <td>2.0T</td>
+      <td>$286$</td>
+      <td>Start of intentional overtraining for cheap inference.</td>
+    </tr>
+    <tr>
+      <td><strong>Llama 3 8B (2024)</strong></td>
+      <td>8B</td>
+      <td>15T</td>
+      <td>$1{,}875$</td>
+      <td>Trained $75\times$ past Chinchilla's ~200B figure; kept improving.</td>
+    </tr>
+    <tr>
+      <td><strong>Qwen3 0.6B (2025)</strong></td>
+      <td>0.6B</td>
+      <td>36T</td>
+      <td>$60{,}000$</td>
+      <td>Extreme overtraining so tiny models remain capable at edge/local serving.</td>
+    </tr>
+    <tr>
+      <td><strong>Repeated data limit</strong></td>
+      <td>—</td>
+      <td>Up to 4 epochs</td>
+      <td>—</td>
+      <td>Repeating text up to ~4 epochs is nearly as good as fresh data; returns drop sharply past that (Muennighoff et al., 2023).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Counting only non-embedding parameters.</strong> <em>Symptom:</em> fitted law recommends growing $N$ much faster than $D$ (Kaplan's $C^{0.73}$). <em>Cause:</em> embeddings are a large fraction of small models, skewing the slope. <em>Fix:</em> always count every learned parameter in $N$ and fit across a wide range of sizes.</li>
+  <li><strong>Using one fixed learning-rate schedule for every run length.</strong> <em>Symptom:</em> short runs look artificially worse, biasing the fit toward larger models. <em>Cause:</em> reading intermediate losses before the learning rate has decayed (2.4). <em>Fix:</em> give each token budget its own full decay, or run a WSD schedule with separate short cooldowns.</li>
+  <li><strong>Treating 20 tokens/knob as a universal rule for deployment.</strong> <em>Symptom:</em> training a huge model that is too slow and expensive to serve. <em>Cause:</em> Chinchilla minimizes <em>training</em> FLOPs only. <em>Fix:</em> include expected lifetime inference tokens when sizing production models (Sardana et al., 2024).</li>
+  <li><strong>Ignoring the flat bottom of iso-FLOP curves.</strong> <em>Symptom:</em> agonizing over exact parameter counts. <em>Cause:</em> forgetting that loss curves are broad bowls. <em>Fix:</em> anywhere within a factor of $2\times$ of $N_{\text{opt}}$ adds less than $0.007$ nats of loss—pick hardware-friendly widths and depths.</li>
+</ul>
+
+
+
+<h2>Minimal Code</h2>
+<p>The refitted Chinchilla law (Besiroglu et al., 2024), the closed-form optimal split, and a brute-force grid check confirming the formula lands at the bottom of each iso-FLOP curve.</p>
+<pre><code>import math
+
+E, A, alpha, B, beta = 1.82, 482.0, 0.348, 2085.0, 0.366
+
+def loss(N, D):
+    return E + A / (N ** alpha) + B / (D ** beta)
+
+def best_split(C):
+    a = beta / (alpha + beta)
+    G = (alpha * A / (beta * B)) ** (1.0 / (alpha + beta))
+    N_opt = G * ((C / 6.0) ** a)
+    D_opt = (C / 6.0) / N_opt
+    return N_opt, D_opt, loss(N_opt, D_opt)
+
+for exp in (19, 21, 23, 25):
+    C = 10.0 ** exp
+    N, D, L = best_split(C)
+    # Brute-force check over 200 log-spaced model sizes
+    grid_best = min(loss(N * 2.0 ** (k / 50.0), (C / 6.0) / (N * 2.0 ** (k / 50.0))) for k in range(-100, 101))
+    print(f"1e{exp}: N={N/1e9:6.2f}B, D={D/1e9:7.1f}B, D/N={D/N:4.1f}, L={L:.3f} (grid={grid_best:.3f})")
+
+# 1e19: N=  0.26B, D=    6.3B, D/N=24.2, L=2.925 (grid=2.925)
+# 1e21: N=  2.78B, D=   59.9B, D/N=21.5, L=2.306 (grid=2.306)
+# 1e23: N= 29.48B, D=  565.4B, D/N=19.2, L=2.034 (grid=2.034)
+# 1e25: N=312.43B, D= 5334.6B, D/N=17.1, L=1.914 (grid=1.914)</code></pre>
+<p><strong>Key Takeaways:</strong> $D$ counts <em>every</em> token processed during training (repeats included), and $N$ counts <em>every</em> parameter (embedding tables included). Mixing conventions shifts the fitted exponents dramatically.</p>
+
+<h2>Going Deeper</h2>
+<ol>
+  <li><strong>Llama 3 8B by hand.</strong> Llama 3 8B trained on $15\text{T}$ tokens. Compute its training budget $C \approx 6ND$, its tokens-per-knob ratio, and the 20-tokens Chinchilla split ($N = \sqrt{C/120}$) for that exact same budget.</li>
+  <li><strong>How flat is the bottom?</strong> At $C = 10^{23}$ FLOPs, use the minimal code to compare the optimal loss $L(N_{\text{opt}}, D_{\text{opt}})$ against using half the model size ($N_{\text{opt}}/2,\; 2D_{\text{opt}}$) and twice the model size ($2N_{\text{opt}},\; D_{\text{opt}}/2$).</li>
+  <li><strong>Diminishing returns.</strong> Using the code above, what happens when the compute budget is multiplied by $10\times$ from $10^{23}$ to $10^{24}$ FLOPs? By what factors do $N$ and $D$ grow, and how much does the loss drop?</li>
+</ol>
+
+<details>
+  <summary>Click to reveal solutions</summary>
+  <ol>
+    <li><strong>Llama 3 8B:</strong> $C \approx 6 \times (8 \times 10^9) \times (1.5 \times 10^{13}) = 7.2 \times 10^{23}$ FLOPs. Ratio $D/N = 1{,}875$ tokens/knob. At 20 tokens/knob for the same budget: $N_{\text{opt}} = \sqrt{7.2 \times 10^{23} / 120} \approx 77.5\text{B}$ knobs on $1.55\text{T}$ tokens. Meta deliberately traded a slightly higher loss (~0.054 nats on the refitted law) for a model nearly $10\times$ smaller and cheaper to serve.</li>
+    <li><strong>Flat bottom at $10^{23}$ FLOPs:</strong> $L_{\text{opt}} = 2.0337$. Both $(N/2, 2D)$ and $(2N, D/2)$ land at $2.0403$—a penalty of only $+0.0065$ nats ($< 0.3\%$) for being off by a factor of $2$.</li>
+    <li><strong>$10\times$ compute ($10^{23} \to 10^{24}$):</strong> $N$ grows by $3.26\times$, $D$ grows by $3.07\times$, and loss drops by $0.072$ nats (from $2.034$ to $1.962$).</li>
+  </ol>
+</details>
+
+<h2>Flashcards (Anki Ready)</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Front</th>
+      <th>Back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Approximate training compute $C$ in FLOPs for a dense transformer?</td>
+      <td>$C \approx 6ND$ (~2 FLOPs forward + ~4 FLOPs backward per parameter per token).</td>
+    </tr>
+    <tr>
+      <td>Write the Chinchilla parametric loss formula.</td>
+      <td>$L(N, D) = E + A / N^\alpha + B / D^\beta$, where $E$ is irreducible text entropy.</td>
+    </tr>
+    <tr>
+      <td>What is the Chinchilla compute-optimal scaling rule?</td>
+      <td>Scale parameters $N$ and tokens $D$ equally (~20 tokens per knob); $10\times$ compute buys $\approx 3.2\times$ $N$ and $\approx 3.2\times$ $D$.</td>
+    </tr>
+    <tr>
+      <td>Why did Kaplan (2020) predict $N \propto C^{0.73}$ while Chinchilla found $C^{0.5}$?</td>
+      <td>Kaplan excluded embedding parameters while fitting mostly small models and reused a single learning-rate schedule across run lengths.</td>
+    </tr>
+    <tr>
+      <td>Why did Meta train Llama 3 8B on 15T tokens (1,875 tokens/knob)?</td>
+      <td>Chinchilla ignores inference cost; overtraining a smaller model costs more upfront compute but makes serving millions of users far cheaper.</td>
+    </tr>
+    <tr>
+      <td>How many epochs can training data be repeated before returns drop sharply?</td>
+      <td>About 4 epochs; repeating up to ~4 times is nearly as effective as fresh tokens (Muennighoff et al., 2023).</td>
+    </tr>
+    <tr>
+      <td>What is the second major scaling axis outside pretraining's $6ND$ law?</td>
+      <td>Test-time compute (spending more compute thinking/reasoning at answer time, paired with RL).</td>
+    </tr>
+  </tbody>
+</table>
+
+</body>
+</html>
