@@ -20,8 +20,9 @@ Before editing any lab in this repository:
   - Keep the top-of-notebook **Authorship & Learning Workflow** callout identical across labs.
   - Never mix hand-coded core implementations and AI-generated tests in the same cell — always split them.
   - Preserve the user's exact hand-coded logic. Replace leftover `# TODO:` prompts with clean numbered comments (`# 1.`, `# 2.`, ...) matching Labs 1 & 2.
+  - **Impersonal Technical Voice (Strictly Required):** Never use first- or second-person pronouns (`I`, `me`, `my`, `mine`, `we`, `us`, `our`, `you`, `your`) anywhere inside lab notebooks (markdown, code comments, or Matplotlib plot labels/titles/legends).
   - Standard labels:
-    - `✍️ Hand-Coded — My Implementation`
+    - `✍️ Hand-Coded — Core Implementation`
     - `🧪 AI-Generated — Self-Check Tests`
     - `📊 AI-Assisted — Visualization`
     - `🔬 AI-Assisted — Deep Dive / Study Notes`
@@ -39,11 +40,14 @@ Before editing any lab in this repository:
 
 | Lab | Notebook File | Diagram Assets (`labs/assets/`) | Status | Git State |
 | :--- | :--- | :--- | :--- | :--- |
-| Style Guide | `LAB_STYLE_GUIDE.md` | — | Complete | Committed & pushed (`b88af40`) |
-| Lab 1 | `labs/Lab1_Causal_Attention.ipynb` | `lab1/causal_attention_pipeline.webp`, `lab1/qkt_matmul.webp` | Polished, executed (cells 1–6), visually verified | Committed & pushed (`b88af40`) |
-| Lab 2 | `labs/Lab2_RMSNorm_SwiGLU.ipynb` | `lab2/rmsnorm_swiglu_architecture.webp` | Polished, executed (cells 1–5), visually verified | Committed (`b7ead7e`) |
-| Lab 3 | `labs/Lab3_Multi-head_Causal_Attention.ipynb` | `lab3/multihead_attention_architecture.webp` | Polished, executed (cells 1–5), visually verified | Committed (ready to push) |
-| Repo Hygiene | `.gitignore`, `ai-editor-notes/EDIT_LOG.md` | — | Created (tracks handoff log, ignores local Python/Jupyter clutter) | Committed (`b7ead7e`) |
+| Style Guide | `LAB_STYLE_GUIDE.md` | — | Updated with Stack/Verified/Companion Note header, voice rule & manifest gates | Committed (ready to push) |
+| Lab 1 | `labs/Lab1_Causal_Attention.ipynb` | `lab1/causal_attention_pipeline.webp`, `lab1/qkt_matmul.webp` | Polished, executed (cells 1–6), header enriched, impersonal voice verified | Committed (ready to push) |
+| Lab 2 | `labs/Lab2_RMSNorm_SwiGLU.ipynb` | `lab2/rmsnorm_swiglu_architecture.webp` | Polished, executed (cells 1–5), header enriched, impersonal voice verified | Committed (ready to push) |
+| Lab 3 | `labs/Lab3_Multi-head_Causal_Attention.ipynb` | `lab3/multihead_attention_architecture.webp` | Polished, executed (cells 1–5), header enriched, impersonal voice verified | Committed (ready to push) |
+| Lab 4 | `labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb` | `lab4/adamw_wsd_pipeline.webp` | Polished, executed (cells 1–5), visually verified, impersonal voice verified | Committed (ready to push) |
+| Companion Notes | `notes/*.html` (14 files) | — | Module 1 (1.1–1.7), Module 2 (2.1–2.6), Transformer Flow Diagram | Committed & pushed (`889f32a`) |
+| Website Manifest & README | `labs/labs_manifest.json`, `README.md` | — | Machine-readable cards/snippets + bidirectional `note_to_labs` index & README previews | Committed (ready to push) |
+| Repo Hygiene | `.gitignore`, `ai-editor-notes/EDIT_LOG.md` | — | Tracks handoff log, ignores local Python/Jupyter clutter | Committed (ready to push) |
 
 ---
 
@@ -77,7 +81,7 @@ Before editing any lab in this repository:
 4. **Created `.gitignore` & `ai-editor-notes/EDIT_LOG.md` (committed `b7ead7e`)**
    - Added `.gitignore` for local Jupyter/Python clutter and created tracked `ai-editor-notes/EDIT_LOG.md` so multi-thread handoff notes stay organized and sync cleanly across machines.
 
-5. **Formatted & Verified `labs/Lab3_Multi-head_Causal_Attention.ipynb`**
+5. **Formatted & Verified `labs/Lab3_Multi-head_Causal_Attention.ipynb` (committed `ed6cb67`)**
    - Rebuilt into 14 clean cells following `LAB_STYLE_GUIDE.md`; removed stray trailing triple-backtick in Cell 2 and empty trailing Cell 3; added concise "Expressiveness, Not Speed" callout in Section 1.
    - Preserved user's hand-coded `MultiHeadCausalAttention` logic verbatim with `# TODO:` / `# pass` replaced by clean numbered comments (`# 1.`–`# 5.`); split out AI-generated self-check tests (`Lab 3 passed!`).
    - Generated `labs/assets/lab3/multihead_attention_architecture.webp` (Fused-QKV Multi-Head Causal Attention shape journey).
@@ -86,6 +90,26 @@ Before editing any lab in this repository:
      2. `5.2`: Color-coded token grid proving why `.view(B, h, T, d_k)` silently scrambles tokens across heads while `.view(B, T, h, d_k).transpose(1, 2)` keeps every token intact.
      3. `6`: Contiguous `(2×3)` vs. transposed `(3×2)` RAM buffer & stride diagram + live PyTorch check showing `.is_contiguous()`, `.stride()`, catching `.view()`'s `RuntimeError`, and succeeding with `.reshape()`.
 
+### 2026-12-16 — Session 2 (Portfolio Metadata, Manifest & Bidirectional Note ↔ Lab Links)
+
+6. **Synced Companion Notes (`889f32a`) & Built Website Manifest + Upgraded README**
+   - Pulled 14 standardized HTML concept notes in `notes/` (`1-1` through `1-7`, `2-1` through `2-6`, and `transformer-flow-dimensions.html`).
+   - Updated `LAB_STYLE_GUIDE.md` and Cell 0 headers of Labs 1–3 with **Stack** pills (`NumPy`/`PyTorch`), **Verifies** links to `../notes/*.html`, and 1-line **Verified** takeaways.
+   - Created `labs/labs_manifest.json` containing structured card metadata, extracted `[Hand-Coded]` `code_preview` snippets, companion Note links, diagram paths, and a reverse `note_to_labs` map for bidirectional website badges.
+   - Upgraded `README.md` with compact lab cards, collapsible `<details>` code previews, and bidirectional Note ↔ Lab index tables.
+
+7. **Formatted & Verified `labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb`**
+   - Rebuilt into 15 clean cells following `LAB_STYLE_GUIDE.md`; added Stack (`PyTorch`), `Verifies` links (Note 2.1 & Note 2.4), 1-line Verified takeaway, and Authorship banner; removed empty trailing Cell 2.
+   - Preserved user's hand-coded `wsd_lr` and `SimpleAdamW` verbatim (including `# py list can contain torch in varied shapes`), replacing `# TODO:` / `# pass` with numbered comments; split out AI-generated self-check tests (`Lab 4 passed! Matched torch.optim.AdamW (max diff: 1.49e-08)`).
+   - Generated `labs/assets/lab4/adamw_wsd_pipeline.webp` (One Training Step: WSD LR Schedule + Decoupled AdamW).
+   - Added 3 executed & visually verified Matplotlib plots:
+     1. `5.1`: WSD schedule (Warmup / Stable / Decay) vs. Cosine Decay with self-check checkpoint annotations.
+     2. `5.2`: Zero-initialization bias (`m_t`, `v_t` vs. bias-corrected `m̂_t`, `v̂_t`) + correction multiplier `1/(1 - β^t)`.
+     3. `5.3`: 100-step WSD parity (`SimpleAdamW` vs. `torch.optim.AdamW`, max diff `8.82e-06`) + Coupled L2 Adam vs. Decoupled AdamW weight shrinkage across large vs. small gradients.
+   - Added Section 6 Deep Dive connecting `sqrt(v_hat) + eps` under `@torch.no_grad()` back to Lab 2's `RMSNorm` gradient cliff + AdamW optimizer state memory cost; folded integer `decay_start`, `p.grad is None` guard, and `p.ndim >= 2` weight-decay gating directly into `wsd_lr` / `SimpleAdamW`.
+   - Updated `labs/labs_manifest.json` and `README.md` with Lab 4's card, `<details>` preview, and bidirectional badges on Note 2.1 & Note 2.4.
+   - Enforced the impersonal technical voice rule (zero `I`/`me`/`my`/`we`/`you`/`your`) across all 4 labs, `LAB_STYLE_GUIDE.md`, `labs/labs_manifest.json`, and `README.md` (standardized label to `✍️ Hand-Coded — Core Implementation`).
+
 ---
 
 ## Quick Workflow for the Next AI Thread (When `LabN_*.ipynb` Arrives)
@@ -93,5 +117,5 @@ Before editing any lab in this repository:
 1. Inspect the raw notebook (extract any inline base64 images to inspect them, note hand-coded vs. AI-generated cells, check for `# TODO:` lines or warnings).
 2. Propose any new diagrams/plots (and confirm authorship of ambiguous cells if needed).
 3. Save external conceptual diagrams to `labs/assets/lab<N>/*.webp`.
-4. Format the notebook per `LAB_STYLE_GUIDE.md`, execute all cells sequentially (`1..K`) with zero errors/`stderr`, and visually inspect every generated diagram and Matplotlib plot PNG.
-5. Update **Lab Status Tracker** and append a dated entry to **Chronological Edit History** above.
+4. Format the notebook per `LAB_STYLE_GUIDE.md` (including Stack pill, `../notes/*.html` Verifies links, and 1-line Verified takeaway in Cell 0), execute all cells sequentially (`1..K`) with zero errors/`stderr`, and visually inspect every generated diagram and Matplotlib plot PNG.
+5. Update `labs/labs_manifest.json` (new lab entry + `note_to_labs` reverse index + extracted `[Hand-Coded]` snippet), `README.md` (card, `<details>` preview, and Note table badge), and this `ai-editor-notes/EDIT_LOG.md`.

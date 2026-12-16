@@ -10,7 +10,7 @@ Every lab notebook follows the same ordered section hierarchy:
 
 | Order | Heading | Purpose |
 | :--- | :--- | :--- |
-| 0 | `# Lab N: <Topic Name>` | Single H1 title, 1–2 sentence objective, prerequisites/concepts, and the **Authorship & Learning Workflow** callout. |
+| 0 | `# Lab N: <Topic Name>` | Single H1 title, 1–2 sentence objective, **Stack** pill (`NumPy`/`PyTorch`), **Verifies** links to `../notes/*.html`, 1-line **Verified** takeaway, concept tags, and the **Authorship & Learning Workflow** callout. |
 | 1 | `## 1. Intuition & Mathematical Formulation` | Core equations (display LaTeX), tensor shape annotations, and intuition behind each term. |
 | 2 | `## 2. Conceptual Diagrams` | Static visual diagrams stored in `labs/assets/lab<N>/` with alt text and captions grounding tensor shapes and data flow. |
 | 3 | `## 3. Core Implementation` | Hand-coded core algorithm(s) isolated in dedicated code cell(s) with docstrings and inline shape comments. |
@@ -31,7 +31,7 @@ Every lab honestly distinguishes hand-coded practice from AI-assisted tooling:
    ```
 2. **Never mix hand-coded logic and AI-generated tests in the same cell** — always split them into separate cells.
 3. **Standardized Cell Labels** (in the markdown heading or first comment line of every code cell):
-   - `✍️ Hand-Coded — My Implementation`
+   - `✍️ Hand-Coded — Core Implementation`
    - `🧪 AI-Generated — Self-Check Tests`
    - `📊 AI-Assisted — Visualization`
    - `🔬 AI-Assisted — Deep Dive / Study Notes` (or `✍️ Hand-Coded — Deep Dive` when personally written)
@@ -46,6 +46,7 @@ Every lab honestly distinguishes hand-coded practice from AI-assisted tooling:
 - Use consistent notation across labs: transpose `^\top`, shapes `(T, d_k)`, vectors/matrices clearly typed.
 - Introduce every code cell with a brief 1–2 sentence markdown explanation.
 - Use standard blockquote callouts (`> **Note:**`, `> **Pitfall:**`, `> **Takeaway:**`) that render cleanly in Jupyter, GitHub, and HTML exports.
+- **Impersonal technical voice:** Never use first- or second-person pronouns (`I`, `me`, `my`, `mine`, `we`, `us`, `our`, `you`, `your`) in lab markdown, code comments, or plot titles/legends/annotations. Write in direct, objective prose (e.g., *"The implementation below computes..."*, *"Next, visualize..."*).
 
 ### Diagrams & Plots
 - **Storage rule:**
@@ -66,4 +67,6 @@ Every lab honestly distinguishes hand-coded practice from AI-assisted tooling:
 - [ ] **Code Hygiene:** No empty trailing cells; deterministic RNG seeds (`np.random.default_rng(0)`); clean imports.
 - [ ] **Clean Outputs:** No unintended `stderr` warnings or tracebacks (if demonstrating an intentional `NaN`/overflow pitfall, handle cleanly with `np.errstate(...)` and explain it in markdown).
 - [ ] **Portability:** Optional framework comparisons (e.g., `torch` in a NumPy lab) are guarded with `try/except ImportError` so the notebook executes cleanly anywhere.
+- [ ] **Style & Voice:** Zero first- or second-person pronouns (`I`, `me`, `my`, `we`, `our`, `you`, `your`) in markdown, code comments, or plot labels.
 - [ ] **Execution Verified:** Notebook runs top-to-bottom (`1, 2, 3, ...`) with zero errors and visually verified plot outputs.
+- [ ] **Website & Index Sync:** Update `labs/labs_manifest.json` (metadata, `verified_summary`, `companion_notes`, reverse `note_to_labs` map, and extracted hand-coded `code_preview`) and `README.md` (lab card, collapsible `<details>` code preview, and bidirectional Note ↔ Lab badges).

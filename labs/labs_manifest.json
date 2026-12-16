@@ -1,0 +1,265 @@
+{
+  "schema_version": "1.0",
+  "repository": "https://github.com/fandayp/llm-fundamentals",
+  "labs": [
+    {
+      "id": "lab-1",
+      "number": 1,
+      "slug": "causal-attention",
+      "title": "Lab 1: Scaled Dot-Product Causal Attention",
+      "short_title": "Scaled Dot-Product Causal Attention",
+      "stack": [
+        "NumPy"
+      ],
+      "notebook_path": "labs/Lab1_Causal_Attention.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab1_Causal_Attention.ipynb",
+      "verified_summary": "Implemented single-head scaled dot-product causal attention from scratch in NumPy; verified probability row-sums (1.0), exact zero future weights (k=1 mask), token-0 identity (out[0] == V[0]), and reference output within 1e-4.",
+      "concepts": [
+        "Self-Attention",
+        "Causal Masking",
+        "Variance Scaling (1/√d_k)",
+        "Numerically Safe Softmax"
+      ],
+      "companion_notes": [
+        {
+          "id": "1.5",
+          "label": "Note 1.5 — Attention",
+          "path": "notes/1-5-attention.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-5-attention.html"
+        },
+        {
+          "id": "1.3",
+          "label": "Note 1.3 — Softmax & Cross-Entropy",
+          "path": "notes/1-3-softmax-and-cross-entropy.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-3-softmax-and-cross-entropy.html"
+        }
+      ],
+      "diagrams": [
+        "labs/assets/lab1/causal_attention_pipeline.webp",
+        "labs/assets/lab1/qkt_matmul.webp"
+      ],
+      "code_preview": {
+        "language": "python",
+        "authorship": "Hand-Coded — Core Implementation",
+        "symbol": "causal_attention",
+        "code": "# [Hand-Coded — Core Implementation]\nimport numpy as np\n\n\ndef causal_attention(Q: np.ndarray, K: np.ndarray, V: np.ndarray):\n    \"\"\"\n    Q, K, V: shape (T, d)\n    Returns:\n      out: shape (T, d)\n      weights: shape (T, T)\n    \"\"\"\n    T, d = Q.shape\n\n    # 1. Compute scaled dot-product scores (T, T)\n    scores = (Q @ K.T) / np.sqrt(d)\n\n    # 2. Mask future tokens (j > i) with -np.inf\n    future = np.triu(np.ones((T, T), dtype=bool), k=1)\n    scores = np.where(future, -np.inf, scores)\n\n    # 3. Compute numerically safe row-wise softmax -> weights (T, T)\n    e = np.exp(scores - scores.max(axis=-1, keepdims=True))\n    w = e / e.sum(axis=-1, keepdims=True)\n\n    # 4. Compute weighted sum of V -> out (T, d)\n    out = w @ V\n\n    return out, w"
+      }
+    },
+    {
+      "id": "lab-2",
+      "number": 2,
+      "slug": "rmsnorm-swiglu",
+      "title": "Lab 2: Pre-Norm RMSNorm + SwiGLU MLP Block",
+      "short_title": "Pre-Norm RMSNorm + SwiGLU MLP Block",
+      "stack": [
+        "PyTorch"
+      ],
+      "notebook_path": "labs/Lab2_RMSNorm_SwiGLU.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_RMSNorm_SwiGLU.ipynb",
+      "verified_summary": "Built Pre-Norm RMSNorm + bias-free SwiGLU in PyTorch; matched Note 1.6's worked RMSNorm example ([3, -1, 2, 0]) to 1e-4, verified 576 parameters (3 × 8 × 24), and confirmed finite backward gradients via sqrt(ms + eps).",
+      "concepts": [
+        "RMSNorm",
+        "SwiGLU",
+        "SiLU Activation",
+        "Pre-Norm Residual Stream",
+        "Backward Gradient Stability"
+      ],
+      "companion_notes": [
+        {
+          "id": "1.6",
+          "label": "Note 1.6 — The Transformer Block",
+          "path": "notes/1-6-the-transformer-block.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-6-the-transformer-block.html"
+        },
+        {
+          "id": "1.7",
+          "label": "Note 1.7 — Activation Functions",
+          "path": "notes/1-7-activation-functions.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-7-activation-functions.html"
+        },
+        {
+          "id": "2.2",
+          "label": "Note 2.2 — Normalization",
+          "path": "notes/2-2-normalization.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-2-normalization.html"
+        }
+      ],
+      "diagrams": [
+        "labs/assets/lab2/rmsnorm_swiglu_architecture.webp"
+      ],
+      "code_preview": {
+        "language": "python",
+        "authorship": "Hand-Coded — Core Implementation",
+        "symbol": "rmsnorm, SwiGLU, PreNormMLPBlock",
+        "code": "# [Hand-Coded — Core Implementation]\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n\ndef rmsnorm(x: torch.Tensor, eps: float = 1e-5) -> torch.Tensor:\n    # 1. Compute root mean square along the last axis (-1) with keepdim=True\n    rms = torch.sqrt(torch.pow(x, 2).mean(dim=-1, keepdim=True) + eps)\n\n    # 2. Rescale x by its RMS\n    return x / rms\n\n\nclass SwiGLU(nn.Module):\n    def __init__(self, d: int, hidden: int):\n        super().__init__()\n        # 1. Define gate (d -> hidden), up (d -> hidden), and down (hidden -> d), all bias=False\n        self.w_gate = nn.Linear(d, hidden, bias=False)\n        self.w_up = nn.Linear(d, hidden, bias=False)\n        self.w_down = nn.Linear(hidden, d, bias=False)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        # 2. Compute gated hidden activations: SiLU(w_gate(x)) * w_up(x)\n        ls = F.silu(self.w_gate(x)) * self.w_up(x)\n\n        # 3. Project back down to model dimension d\n        return self.w_down(ls)\n\n\nclass PreNormMLPBlock(nn.Module):\n    def __init__(self, d: int, hidden: int, eps: float = 1e-5):\n        super().__init__()\n        # 1. Save eps and initialize the SwiGLU MLP\n        self.eps = eps\n        self.mlp = SwiGLU(d, hidden)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        # 2. Pre-norm + residual connection: x + mlp(rmsnorm(x, eps))\n        return x + self.mlp(rmsnorm(x, self.eps))"
+      }
+    },
+    {
+      "id": "lab-3",
+      "number": 3,
+      "slug": "multi-head-causal-attention",
+      "title": "Lab 3: Multi-Head Causal Attention",
+      "short_title": "Multi-Head Causal Attention",
+      "stack": [
+        "PyTorch"
+      ],
+      "notebook_path": "labs/Lab3_Multi-head_Causal_Attention.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi-head_Causal_Attention.ipynb",
+      "verified_summary": "Implemented fused-QKV Multi-Head Causal Attention (F.scaled_dot_product_attention, is_causal=True) in PyTorch; verified (2, 5, 8) shape preservation, 4d² = 256 parameters, and strict causality (0.00 diff on t_0..t_3 when t_4 = 999.0).",
+      "concepts": [
+        "Multi-Head Attention",
+        "Fused QKV Projection",
+        "Tensor Reshaping & Transposes",
+        "Contiguous Memory & Strides",
+        "Causality Verification"
+      ],
+      "companion_notes": [
+        {
+          "id": "1.5",
+          "label": "Note 1.5 — Attention",
+          "path": "notes/1-5-attention.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-5-attention.html"
+        },
+        {
+          "id": "flow",
+          "label": "Transformer Flow & Dimensions",
+          "path": "notes/transformer-flow-dimensions.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/transformer-flow-dimensions.html"
+        }
+      ],
+      "diagrams": [
+        "labs/assets/lab3/multihead_attention_architecture.webp"
+      ],
+      "code_preview": {
+        "language": "python",
+        "authorship": "Hand-Coded — Core Implementation",
+        "symbol": "MultiHeadCausalAttention",
+        "code": "# [Hand-Coded — Core Implementation]\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n\nclass MultiHeadCausalAttention(nn.Module):\n    def __init__(self, d: int, heads: int):\n        super().__init__()\n        # 1. Verify d is divisible by heads and store head count\n        assert d % heads == 0, \"d should be divisible by heads\"\n        self.h = heads\n\n        # 2. Define bias-free fused QKV projection (d -> 3*d) and output mix (d -> d)\n        self.qkv = nn.Linear(d, 3 * d, bias=False)\n        self.wo = nn.Linear(d, d, bias=False)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        B, T, d = x.shape\n\n        # 1. Project to fused QKV, split last axis into (3, h, d_k), and unbind into q, k, v\n        q, k, v = self.qkv(x).view(B, T, 3, self.h, d // self.h).unbind(2)\n\n        # 2. Move head axis before sequence axis: (B, T, h, d_k) -> (B, h, T, d_k)\n        q, k, v = q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)\n\n        # 3. Run batched causal scaled dot-product attention across all heads\n        a = F.scaled_dot_product_attention(q, k, v, is_causal=True)\n\n        # 4. Swap axes back and merge heads: (B, h, T, d_k) -> (B, T, d)\n        a = a.transpose(1, 2).reshape(B, T, d)\n\n        # 5. Mix concatenated head outputs via W_O\n        return self.wo(a)"
+      }
+    },
+    {
+      "id": "lab-4",
+      "number": 4,
+      "slug": "custom-adamw-wsd-lr-schedule",
+      "title": "Lab 4: Custom AdamW Optimizer + WSD Learning-Rate Schedule",
+      "short_title": "Custom AdamW + WSD LR Schedule",
+      "stack": [
+        "PyTorch"
+      ],
+      "notebook_path": "labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb",
+      "verified_summary": "Implemented wsd_lr and SimpleAdamW from scratch in PyTorch; verified exact WSD schedule checkpoints (t = 0, 100, 500, 900, 999) to 1e-9 and matched torch.optim.AdamW parameter updates within 1e-6 over multi-step WSD training.",
+      "concepts": [
+        "AdamW (Decoupled Weight Decay)",
+        "WSD LR Schedule",
+        "1st & 2nd Moments",
+        "Bias Correction (1 - beta^t)",
+        "Optimizer State Memory"
+      ],
+      "companion_notes": [
+        {
+          "id": "2.1",
+          "label": "Note 2.1 — Adam and AdamW",
+          "path": "notes/2-1-adam-and-adamw.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-1-adam-and-adamw.html"
+        },
+        {
+          "id": "2.4",
+          "label": "Note 2.4 — Learning-Rate Schedules",
+          "path": "notes/2-4-learning-rate-schedules.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-4-learning-rate-schedules.html"
+        }
+      ],
+      "diagrams": [
+        "labs/assets/lab4/adamw_wsd_pipeline.webp"
+      ],
+      "code_preview": {
+        "language": "python",
+        "authorship": "Hand-Coded — Core Implementation",
+        "symbol": "wsd_lr, SimpleAdamW",
+        "code": "# [Hand-Coded — Core Implementation]\nimport torch\n\n\ndef wsd_lr(step: int, peak: float, total: int, warmup: int, decay_frac: float = 0.2) -> float:\n    # 1. Compute exact integer start of the final linear decay phase\n    decay_start = total - int(decay_frac * total)\n\n    # 2. Return learning rate for Warmup -> Stable -> Decay\n    if step < warmup:\n        return peak * (step + 1) / warmup\n    elif step >= decay_start:\n        return peak * (total - step) / (total - decay_start)\n    else:\n        return peak\n\n\nclass SimpleAdamW:\n    def __init__(self, params, lr=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.01):\n        # 1. Store parameters, hyperparameters, step counter, and zero-initialized m/v buffers\n        self.params = list(params)\n        self.lr = lr\n        self.betas = betas\n        self.eps = eps\n        self.weight_decay = weight_decay\n        self.m = [torch.zeros_like(p) for p in self.params]  # py list can contain torch in varied shapes\n        self.v = [torch.zeros_like(p) for p in self.params]\n        self.t = 0\n\n    @torch.no_grad()\n    def step(self):\n        # 1. Increment 1-indexed step counter\n        self.t += 1\n\n        # 2. Apply decoupled weight decay (2D+ weights only), update moments, bias-correct, and step\n        for i, p in enumerate(self.params):\n            if p.grad is None:\n                continue\n            wd = self.weight_decay if p.ndim >= 2 else 0.0\n            p_ = p * (1 - self.lr * wd)\n            self.m[i] = self.betas[0] * self.m[i] + (1 - self.betas[0]) * p.grad\n            self.v[i] = self.betas[1] * self.v[i] + (1 - self.betas[1]) * torch.pow(p.grad, 2)\n            m_hat = self.m[i] / (1 - self.betas[0] ** self.t)\n            v_hat = self.v[i] / (1 - self.betas[1] ** self.t)\n\n            p_ = p_ - self.lr * m_hat / (torch.sqrt(v_hat) + self.eps)\n            p.copy_(p_)\n\n    def zero_grad(self):\n        # 1. Reset gradients on all tracked parameters\n        for p in self.params:\n            if p.grad is not None:\n                p.grad.zero_()"
+      }
+    }
+  ],
+  "note_to_labs": {
+    "notes/1-5-attention.html": [
+      {
+        "id": "lab-1",
+        "number": 1,
+        "label": "Lab 1 — Scaled Dot-Product Causal Attention",
+        "notebook_path": "labs/Lab1_Causal_Attention.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab1_Causal_Attention.ipynb"
+      },
+      {
+        "id": "lab-3",
+        "number": 3,
+        "label": "Lab 3 — Multi-Head Causal Attention",
+        "notebook_path": "labs/Lab3_Multi-head_Causal_Attention.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi-head_Causal_Attention.ipynb"
+      }
+    ],
+    "notes/1-3-softmax-and-cross-entropy.html": [
+      {
+        "id": "lab-1",
+        "number": 1,
+        "label": "Lab 1 — Scaled Dot-Product Causal Attention",
+        "notebook_path": "labs/Lab1_Causal_Attention.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab1_Causal_Attention.ipynb"
+      }
+    ],
+    "notes/1-6-the-transformer-block.html": [
+      {
+        "id": "lab-2",
+        "number": 2,
+        "label": "Lab 2 — Pre-Norm RMSNorm + SwiGLU MLP Block",
+        "notebook_path": "labs/Lab2_RMSNorm_SwiGLU.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_RMSNorm_SwiGLU.ipynb"
+      }
+    ],
+    "notes/1-7-activation-functions.html": [
+      {
+        "id": "lab-2",
+        "number": 2,
+        "label": "Lab 2 — Pre-Norm RMSNorm + SwiGLU MLP Block",
+        "notebook_path": "labs/Lab2_RMSNorm_SwiGLU.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_RMSNorm_SwiGLU.ipynb"
+      }
+    ],
+    "notes/2-2-normalization.html": [
+      {
+        "id": "lab-2",
+        "number": 2,
+        "label": "Lab 2 — Pre-Norm RMSNorm + SwiGLU MLP Block",
+        "notebook_path": "labs/Lab2_RMSNorm_SwiGLU.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_RMSNorm_SwiGLU.ipynb"
+      }
+    ],
+    "notes/transformer-flow-dimensions.html": [
+      {
+        "id": "lab-3",
+        "number": 3,
+        "label": "Lab 3 — Multi-Head Causal Attention",
+        "notebook_path": "labs/Lab3_Multi-head_Causal_Attention.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi-head_Causal_Attention.ipynb"
+      }
+    ],
+    "notes/2-1-adam-and-adamw.html": [
+      {
+        "id": "lab-4",
+        "number": 4,
+        "label": "Lab 4 — Custom AdamW + WSD LR Schedule",
+        "notebook_path": "labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb"
+      }
+    ],
+    "notes/2-4-learning-rate-schedules.html": [
+      {
+        "id": "lab-4",
+        "number": 4,
+        "label": "Lab 4 — Custom AdamW + WSD LR Schedule",
+        "notebook_path": "labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb"
+      }
+    ]
+  }
+}
