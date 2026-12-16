@@ -43,10 +43,11 @@ Before editing any lab in this repository:
 | Style Guide | `LAB_STYLE_GUIDE.md` | — | Updated with Stack/Verified/Companion Note header, voice rule & manifest gates | Committed (ready to push) |
 | Lab 1 | `labs/Lab1_Causal_Attention.ipynb` | `lab1/causal_attention_pipeline.webp`, `lab1/qkt_matmul.webp` | Polished, executed (cells 1–6), header enriched, impersonal voice verified | Committed (ready to push) |
 | Lab 2 | `labs/Lab2_RMSNorm_SwiGLU.ipynb` | `lab2/rmsnorm_swiglu_architecture.webp` | Polished, executed (cells 1–5), header enriched, impersonal voice verified | Committed (ready to push) |
-| Lab 3 | `labs/Lab3_Multi-head_Causal_Attention.ipynb` | `lab3/multihead_attention_architecture.webp` | Polished, executed (cells 1–5), header enriched, impersonal voice verified | Committed (ready to push) |
-| Lab 4 | `labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb` | `lab4/adamw_wsd_pipeline.webp` | Polished, executed (cells 1–5), visually verified, impersonal voice verified | Committed (ready to push) |
+| Lab 3 | `labs/Lab3_Multi_Head_Causal_Attention.ipynb` | `lab3/multihead_attention_architecture.webp` | Renamed URL-friendly, polished (cells 1–5), impersonal voice verified | Committed (ready to push) |
+| Lab 4 | `labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb` | `lab4/adamw_wsd_pipeline.webp` | Renamed URL-friendly, polished (cells 1–5), impersonal voice verified | Committed (ready to push) |
+| Lab 5 | `labs/Lab5_Top2_MoE_Router.ipynb` | `lab5/topk_moe_routing.webp` | Renamed URL-friendly, polished (cells 1–4), visually verified, impersonal voice verified | Committed (ready to push) |
 | Companion Notes | `notes/*.html` (14 files) | — | Module 1 (1.1–1.7), Module 2 (2.1–2.6), Transformer Flow Diagram | Committed & pushed (`889f32a`) |
-| Website Manifest & README | `labs/labs_manifest.json`, `README.md` | — | Machine-readable cards/snippets + bidirectional `note_to_labs` index & README previews | Committed (ready to push) |
+| Website Manifest & README | `labs/labs_manifest.json`, `README.md` | — | Machine-readable cards/snippets + bidirectional `note_to_labs` index & README previews (Labs 1–5) | Committed (ready to push) |
 | Repo Hygiene | `.gitignore`, `ai-editor-notes/EDIT_LOG.md` | — | Tracks handoff log, ignores local Python/Jupyter clutter | Committed (ready to push) |
 
 ---
@@ -98,7 +99,7 @@ Before editing any lab in this repository:
    - Created `labs/labs_manifest.json` containing structured card metadata, extracted `[Hand-Coded]` `code_preview` snippets, companion Note links, diagram paths, and a reverse `note_to_labs` map for bidirectional website badges.
    - Upgraded `README.md` with compact lab cards, collapsible `<details>` code previews, and bidirectional Note ↔ Lab index tables.
 
-7. **Formatted & Verified `labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb`**
+7. **Formatted & Verified `labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb` (committed `9694108`)**
    - Rebuilt into 15 clean cells following `LAB_STYLE_GUIDE.md`; added Stack (`PyTorch`), `Verifies` links (Note 2.1 & Note 2.4), 1-line Verified takeaway, and Authorship banner; removed empty trailing Cell 2.
    - Preserved user's hand-coded `wsd_lr` and `SimpleAdamW` verbatim (including `# py list can contain torch in varied shapes`), replacing `# TODO:` / `# pass` with numbered comments; split out AI-generated self-check tests (`Lab 4 passed! Matched torch.optim.AdamW (max diff: 1.49e-08)`).
    - Generated `labs/assets/lab4/adamw_wsd_pipeline.webp` (One Training Step: WSD LR Schedule + Decoupled AdamW).
@@ -109,6 +110,16 @@ Before editing any lab in this repository:
    - Added Section 6 Deep Dive connecting `sqrt(v_hat) + eps` under `@torch.no_grad()` back to Lab 2's `RMSNorm` gradient cliff + AdamW optimizer state memory cost; folded integer `decay_start`, `p.grad is None` guard, and `p.ndim >= 2` weight-decay gating directly into `wsd_lr` / `SimpleAdamW`.
    - Updated `labs/labs_manifest.json` and `README.md` with Lab 4's card, `<details>` preview, and bidirectional badges on Note 2.1 & Note 2.4.
    - Enforced the impersonal technical voice rule (zero `I`/`me`/`my`/`we`/`you`/`your`) across all 4 labs, `LAB_STYLE_GUIDE.md`, `labs/labs_manifest.json`, and `README.md` (standardized label to `✍️ Hand-Coded — Core Implementation`).
+
+8. **Formatted & Verified `labs/Lab5_Top2_MoE_Router.ipynb` + URL-Friendly Renames**
+   - Rebuilt into 13 clean cells following `LAB_STYLE_GUIDE.md` (strictly impersonal voice verified: `0` pronouns across Labs 1–5); added `PyTorch` stack pill, `Verifies` links (Note 2.6 & Note 1.6), 1-line Verified takeaway, and Authorship banner; deleted empty trailing Cell 3.
+   - Consolidated Cells 1 & 2 to keep the single-pass `(indices == i).nonzero(as_tuple=True)` + `y.index_add_` implementation as `✍️ Hand-Coded — Core Implementation` (adding an `if tok_idx.numel() == 0: continue` guard and numbered comments), while comparing it against the nested `(E × k)` loop in Section 6.
+   - Rendered crisp vector diagram `labs/assets/lab5/topk_moe_routing.webp` (1344×756, matching Labs 1–4 palette) when `image-generator` returned HTTP 503.
+   - Added 2 executed & visually verified Matplotlib plots:
+     1. `5.1`: Live `16 × 4` sparse Top-2 gate matrix heatmap + Healthy (`L_bal = 1.049`) vs. 2-of-4 Collapsed (`L_bal = 2.000`) routed token fraction bars.
+     2. `5.2`: Switch Balance Loss sweep vs. router collapse bias (top-2 → `2.0`, top-1 → `4.0`) + Total Stored Capacity vs. Active Per-Token Parameters scaling (`E = 2..16`).
+   - Updated `labs/labs_manifest.json` and `README.md` with Lab 5 card, `<details>` preview, and bidirectional badges on Note 2.6 & Note 1.6.
+   - Standardized URL-friendly filenames (`Lab3_Multi_Head_Causal_Attention.ipynb`, `Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb`, `Lab5_Top2_MoE_Router.ipynb`) across all notebooks, `labs/labs_manifest.json`, `README.md`, and `LAB_STYLE_GUIDE.md`.
 
 ---
 

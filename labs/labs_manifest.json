@@ -103,8 +103,8 @@
       "stack": [
         "PyTorch"
       ],
-      "notebook_path": "labs/Lab3_Multi-head_Causal_Attention.ipynb",
-      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi-head_Causal_Attention.ipynb",
+      "notebook_path": "labs/Lab3_Multi_Head_Causal_Attention.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi_Head_Causal_Attention.ipynb",
       "verified_summary": "Implemented fused-QKV Multi-Head Causal Attention (F.scaled_dot_product_attention, is_causal=True) in PyTorch; verified (2, 5, 8) shape preservation, 4d² = 256 parameters, and strict causality (0.00 diff on t_0..t_3 when t_4 = 999.0).",
       "concepts": [
         "Multi-Head Attention",
@@ -146,8 +146,8 @@
       "stack": [
         "PyTorch"
       ],
-      "notebook_path": "labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb",
-      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb",
+      "notebook_path": "labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb",
       "verified_summary": "Implemented wsd_lr and SimpleAdamW from scratch in PyTorch; verified exact WSD schedule checkpoints (t = 0, 100, 500, 900, 999) to 1e-9 and matched torch.optim.AdamW parameter updates within 1e-6 over multi-step WSD training.",
       "concepts": [
         "AdamW (Decoupled Weight Decay)",
@@ -179,6 +179,49 @@
         "symbol": "wsd_lr, SimpleAdamW",
         "code": "# [Hand-Coded — Core Implementation]\nimport torch\n\n\ndef wsd_lr(step: int, peak: float, total: int, warmup: int, decay_frac: float = 0.2) -> float:\n    # 1. Compute exact integer start of the final linear decay phase\n    decay_start = total - int(decay_frac * total)\n\n    # 2. Return learning rate for Warmup -> Stable -> Decay\n    if step < warmup:\n        return peak * (step + 1) / warmup\n    elif step >= decay_start:\n        return peak * (total - step) / (total - decay_start)\n    else:\n        return peak\n\n\nclass SimpleAdamW:\n    def __init__(self, params, lr=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.01):\n        # 1. Store parameters, hyperparameters, step counter, and zero-initialized m/v buffers\n        self.params = list(params)\n        self.lr = lr\n        self.betas = betas\n        self.eps = eps\n        self.weight_decay = weight_decay\n        self.m = [torch.zeros_like(p) for p in self.params]  # py list can contain torch in varied shapes\n        self.v = [torch.zeros_like(p) for p in self.params]\n        self.t = 0\n\n    @torch.no_grad()\n    def step(self):\n        # 1. Increment 1-indexed step counter\n        self.t += 1\n\n        # 2. Apply decoupled weight decay (2D+ weights only), update moments, bias-correct, and step\n        for i, p in enumerate(self.params):\n            if p.grad is None:\n                continue\n            wd = self.weight_decay if p.ndim >= 2 else 0.0\n            p_ = p * (1 - self.lr * wd)\n            self.m[i] = self.betas[0] * self.m[i] + (1 - self.betas[0]) * p.grad\n            self.v[i] = self.betas[1] * self.v[i] + (1 - self.betas[1]) * torch.pow(p.grad, 2)\n            m_hat = self.m[i] / (1 - self.betas[0] ** self.t)\n            v_hat = self.v[i] / (1 - self.betas[1] ** self.t)\n\n            p_ = p_ - self.lr * m_hat / (torch.sqrt(v_hat) + self.eps)\n            p.copy_(p_)\n\n    def zero_grad(self):\n        # 1. Reset gradients on all tracked parameters\n        for p in self.params:\n            if p.grad is not None:\n                p.grad.zero_()"
       }
+    },
+    {
+      "id": "lab-5",
+      "number": 5,
+      "slug": "top-2-moe-router",
+      "title": "Lab 5: Top-2 Mixture-of-Experts (MoE) Router",
+      "short_title": "Top-2 Mixture-of-Experts (MoE) Router",
+      "stack": [
+        "PyTorch"
+      ],
+      "notebook_path": "labs/Lab5_Top2_MoE_Router.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab5_Top2_MoE_Router.ipynb",
+      "verified_summary": "Implemented sparse Top-2 TopKMoE (E=4, k=2) in PyTorch; matched brute-force dense expert outputs to 1e-6, verified gradient flow into router.weight, and confirmed Switch Balance Loss (1.0490 normal vs. exact 2.0000 under 2-of-4 collapse).",
+      "concepts": [
+        "Sparse Top-k Routing",
+        "Renormalized Gate Weights",
+        "Switch Balance Loss",
+        "Single-Pass index_add_ Dispatch",
+        "Active vs. Total Parameters"
+      ],
+      "companion_notes": [
+        {
+          "id": "2.6",
+          "label": "Note 2.6 — Mixture of Experts (MoE)",
+          "path": "notes/2-6-mixture-of-experts.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-6-mixture-of-experts.html"
+        },
+        {
+          "id": "1.6",
+          "label": "Note 1.6 — The Transformer Block",
+          "path": "notes/1-6-the-transformer-block.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-6-the-transformer-block.html"
+        }
+      ],
+      "diagrams": [
+        "labs/assets/lab5/topk_moe_routing.webp"
+      ],
+      "code_preview": {
+        "language": "python",
+        "authorship": "Hand-Coded — Core Implementation",
+        "symbol": "TopKMoE",
+        "code": "# [Hand-Coded — Core Implementation]\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n\nclass TopKMoE(nn.Module):\n    def __init__(self, d: int, hidden: int, n_experts: int = 4, k: int = 2):\n        super().__init__()\n        # 1. Store expert/routing config and define bias-free router (d -> n_experts)\n        self.n_experts = n_experts\n        self.k = k\n        self.router = nn.Linear(d, n_experts, bias=False)\n\n        # 2. Define n_experts independent 2-layer ReLU MLPs inside nn.ModuleList\n        self.experts = nn.ModuleList([\n            nn.Sequential(\n                nn.Linear(d, hidden, bias=False),\n                nn.ReLU(),\n                nn.Linear(hidden, d, bias=False),\n            )\n            for _ in range(n_experts)\n        ])\n\n    def forward(self, x: torch.Tensor):\n        # x: (N, d)\n        N, d = x.shape\n\n        # 1. Compute router probabilities, top-k values/indices, and renormalized gate weights\n        router_p = torch.softmax(self.router(x), dim=-1)\n        w_g, indices = torch.topk(router_p, k=self.k, dim=-1)\n        w_g = w_g / torch.sum(w_g, dim=-1, keepdim=True)\n\n        # 2. Dispatch each active expert once and scatter weighted outputs via index_add_\n        y = torch.zeros_like(x)\n        counter = torch.zeros(self.n_experts, device=x.device)\n        for i in range(self.n_experts):\n            tok_idx, expert_idx = (indices == i).nonzero(as_tuple=True)\n            if tok_idx.numel() == 0:\n                continue\n            x_ = x[tok_idx]                           # (t_, d)\n            w_ = w_g[tok_idx, expert_idx].view(-1, 1) # (t_,) -> (t_, 1)\n\n            expert_out = self.experts[i](x_)\n            y.index_add_(0, tok_idx, expert_out * w_)\n\n            counter[i] += tok_idx.shape[0]\n\n        # 3. Compute scalar Switch balance loss: E * sum(f_e * P_e)\n        counter = counter / (N * self.k)\n        loss = self.n_experts * (counter * router_p.mean(dim=0)).sum()\n\n        # 4. Return output tensor (N, d) and scalar balance loss\n        return y, loss"
+      }
     }
   ],
   "note_to_labs": {
@@ -194,8 +237,8 @@
         "id": "lab-3",
         "number": 3,
         "label": "Lab 3 — Multi-Head Causal Attention",
-        "notebook_path": "labs/Lab3_Multi-head_Causal_Attention.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi-head_Causal_Attention.ipynb"
+        "notebook_path": "labs/Lab3_Multi_Head_Causal_Attention.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi_Head_Causal_Attention.ipynb"
       }
     ],
     "notes/1-3-softmax-and-cross-entropy.html": [
@@ -214,6 +257,13 @@
         "label": "Lab 2 — Pre-Norm RMSNorm + SwiGLU MLP Block",
         "notebook_path": "labs/Lab2_RMSNorm_SwiGLU.ipynb",
         "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_RMSNorm_SwiGLU.ipynb"
+      },
+      {
+        "id": "lab-5",
+        "number": 5,
+        "label": "Lab 5 — Top-2 Mixture-of-Experts (MoE) Router",
+        "notebook_path": "labs/Lab5_Top2_MoE_Router.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab5_Top2_MoE_Router.ipynb"
       }
     ],
     "notes/1-7-activation-functions.html": [
@@ -239,8 +289,8 @@
         "id": "lab-3",
         "number": 3,
         "label": "Lab 3 — Multi-Head Causal Attention",
-        "notebook_path": "labs/Lab3_Multi-head_Causal_Attention.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi-head_Causal_Attention.ipynb"
+        "notebook_path": "labs/Lab3_Multi_Head_Causal_Attention.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi_Head_Causal_Attention.ipynb"
       }
     ],
     "notes/2-1-adam-and-adamw.html": [
@@ -248,8 +298,8 @@
         "id": "lab-4",
         "number": 4,
         "label": "Lab 4 — Custom AdamW + WSD LR Schedule",
-        "notebook_path": "labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb"
+        "notebook_path": "labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb"
       }
     ],
     "notes/2-4-learning-rate-schedules.html": [
@@ -257,8 +307,17 @@
         "id": "lab-4",
         "number": 4,
         "label": "Lab 4 — Custom AdamW + WSD LR Schedule",
-        "notebook_path": "labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb"
+        "notebook_path": "labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb"
+      }
+    ],
+    "notes/2-6-mixture-of-experts.html": [
+      {
+        "id": "lab-5",
+        "number": 5,
+        "label": "Lab 5 — Top-2 Mixture-of-Experts (MoE) Router",
+        "notebook_path": "labs/Lab5_Top2_MoE_Router.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab5_Top2_MoE_Router.ipynb"
       }
     ]
   }

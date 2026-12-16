@@ -68,5 +68,6 @@ Every lab honestly distinguishes hand-coded practice from AI-assisted tooling:
 - [ ] **Clean Outputs:** No unintended `stderr` warnings or tracebacks (if demonstrating an intentional `NaN`/overflow pitfall, handle cleanly with `np.errstate(...)` and explain it in markdown).
 - [ ] **Portability:** Optional framework comparisons (e.g., `torch` in a NumPy lab) are guarded with `try/except ImportError` so the notebook executes cleanly anywhere.
 - [ ] **Style & Voice:** Zero first- or second-person pronouns (`I`, `me`, `my`, `we`, `our`, `you`, `your`) in markdown, code comments, or plot labels.
+- [ ] **URL-Friendly Filenames:** Use only letters, digits, and underscores (e.g., `Lab6_KV_Cache.ipynb` — avoid `+`, `-`, spaces, or parentheses so Markdown/website links need no URL-encoding).
 - [ ] **Execution Verified:** Notebook runs top-to-bottom (`1, 2, 3, ...`) with zero errors and visually verified plot outputs.
 - [ ] **Website & Index Sync:** Update `labs/labs_manifest.json` (metadata, `verified_summary`, `companion_notes`, reverse `note_to_labs` map, and extracted hand-coded `code_preview`) and `README.md` (lab card, collapsible `<details>` code preview, and bidirectional Note ↔ Lab badges).

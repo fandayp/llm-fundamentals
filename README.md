@@ -109,7 +109,7 @@ class PreNormMLPBlock(nn.Module):
 ---
 
 ### Lab 3: Multi-Head Causal Attention
-`PyTorch` · **Verifies:** [Note 1.5 — Attention](notes/1-5-attention.html) · [Transformer Flow & Dimensions](notes/transformer-flow-dimensions.html) · [Open Notebook](labs/Lab3_Multi-head_Causal_Attention.ipynb)
+`PyTorch` · **Verifies:** [Note 1.5 — Attention](notes/1-5-attention.html) · [Transformer Flow & Dimensions](notes/transformer-flow-dimensions.html) · [Open Notebook](labs/Lab3_Multi_Head_Causal_Attention.ipynb)
 
 **Verified:** Implemented fused-QKV Multi-Head Causal Attention (`F.scaled_dot_product_attention`, `is_causal=True`) in PyTorch; verified `(2, 5, 8)` shape preservation, `4d² = 256` parameters, and strict causality (`0.00` diff on `t_0..t_3` when `t_4 = 999.0`).
 
@@ -158,7 +158,7 @@ class MultiHeadCausalAttention(nn.Module):
 ---
 
 ### Lab 4: Custom `AdamW` Optimizer + WSD Learning-Rate Schedule
-`PyTorch` · **Verifies:** [Note 2.1 — Adam and AdamW](notes/2-1-adam-and-adamw.html) · [Note 2.4 — Learning-Rate Schedules](notes/2-4-learning-rate-schedules.html) · [Open Notebook](labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb)
+`PyTorch` · **Verifies:** [Note 2.1 — Adam and AdamW](notes/2-1-adam-and-adamw.html) · [Note 2.4 — Learning-Rate Schedules](notes/2-4-learning-rate-schedules.html) · [Open Notebook](labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb)
 
 **Verified:** Implemented `wsd_lr` and `SimpleAdamW` from scratch in PyTorch; verified exact WSD schedule checkpoints (`t = 0, 100, 500, 900, 999`) to `1e-9` and matched `torch.optim.AdamW` parameter updates within `1e-6` over multi-step WSD training.
 
@@ -225,6 +225,75 @@ class SimpleAdamW:
 
 ---
 
+### Lab 5: Top-2 Mixture-of-Experts (MoE) Router
+`PyTorch` · **Verifies:** [Note 2.6 — Mixture of Experts (MoE)](notes/2-6-mixture-of-experts.html) · [Note 1.6 — The Transformer Block](notes/1-6-the-transformer-block.html) · [Open Notebook](labs/Lab5_Top2_MoE_Router.ipynb)
+
+**Verified:** Implemented sparse Top-2 `TopKMoE` (`E=4, k=2`) in PyTorch; matched brute-force dense expert outputs to `1e-6`, verified gradient flow into `router.weight`, and confirmed Switch Balance Loss (`1.0490` normal vs. exact `2.0000` under 2-of-4 collapse).
+
+<details>
+<summary>Preview Hand-Coded Implementation (<code>TopKMoE</code>)</summary>
+
+```python
+# [Hand-Coded — Core Implementation]
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class TopKMoE(nn.Module):
+    def __init__(self, d: int, hidden: int, n_experts: int = 4, k: int = 2):
+        super().__init__()
+        # 1. Store expert/routing config and define bias-free router (d -> n_experts)
+        self.n_experts = n_experts
+        self.k = k
+        self.router = nn.Linear(d, n_experts, bias=False)
+
+        # 2. Define n_experts independent 2-layer ReLU MLPs inside nn.ModuleList
+        self.experts = nn.ModuleList([
+            nn.Sequential(
+                nn.Linear(d, hidden, bias=False),
+                nn.ReLU(),
+                nn.Linear(hidden, d, bias=False),
+            )
+            for _ in range(n_experts)
+        ])
+
+    def forward(self, x: torch.Tensor):
+        # x: (N, d)
+        N, d = x.shape
+
+        # 1. Compute router probabilities, top-k values/indices, and renormalized gate weights
+        router_p = torch.softmax(self.router(x), dim=-1)
+        w_g, indices = torch.topk(router_p, k=self.k, dim=-1)
+        w_g = w_g / torch.sum(w_g, dim=-1, keepdim=True)
+
+        # 2. Dispatch each active expert once and scatter weighted outputs via index_add_
+        y = torch.zeros_like(x)
+        counter = torch.zeros(self.n_experts, device=x.device)
+        for i in range(self.n_experts):
+            tok_idx, expert_idx = (indices == i).nonzero(as_tuple=True)
+            if tok_idx.numel() == 0:
+                continue
+            x_ = x[tok_idx]                           # (t_, d)
+            w_ = w_g[tok_idx, expert_idx].view(-1, 1) # (t_,) -> (t_, 1)
+
+            expert_out = self.experts[i](x_)
+            y.index_add_(0, tok_idx, expert_out * w_)
+
+            counter[i] += tok_idx.shape[0]
+
+        # 3. Compute scalar Switch balance loss: E * sum(f_e * P_e)
+        counter = counter / (N * self.k)
+        loss = self.n_experts * (counter * router_p.mean(dim=0)).sum()
+
+        # 4. Return output tensor (N, d) and scalar balance loss
+        return y, loss
+```
+
+</details>
+
+---
+
 ## Companion Concept Notes
 
 ### Module 1: Foundations
@@ -235,21 +304,21 @@ class SimpleAdamW:
 | 1.2 | [Backpropagation](notes/1-2-backpropagation.html) | — |
 | 1.3 | [Softmax and Cross-Entropy](notes/1-3-softmax-and-cross-entropy.html) | [Lab 1](labs/Lab1_Causal_Attention.ipynb) |
 | 1.4 | [Tokens and Embeddings](notes/1-4-tokens-and-embeddings.html) | — |
-| 1.5 | [Attention](notes/1-5-attention.html) | [Lab 1](labs/Lab1_Causal_Attention.ipynb), [Lab 3](labs/Lab3_Multi-head_Causal_Attention.ipynb) |
-| 1.6 | [The Transformer Block](notes/1-6-the-transformer-block.html) | [Lab 2](labs/Lab2_RMSNorm_SwiGLU.ipynb) |
+| 1.5 | [Attention](notes/1-5-attention.html) | [Lab 1](labs/Lab1_Causal_Attention.ipynb), [Lab 3](labs/Lab3_Multi_Head_Causal_Attention.ipynb) |
+| 1.6 | [The Transformer Block](notes/1-6-the-transformer-block.html) | [Lab 2](labs/Lab2_RMSNorm_SwiGLU.ipynb), [Lab 5](labs/Lab5_Top2_MoE_Router.ipynb) |
 | 1.7 | [Activation Functions](notes/1-7-activation-functions.html) | [Lab 2](labs/Lab2_RMSNorm_SwiGLU.ipynb) |
-| Ref | [Transformer Flow & Tensor Dimensions](notes/transformer-flow-dimensions.html) | [Lab 3](labs/Lab3_Multi-head_Causal_Attention.ipynb) |
+| Ref | [Transformer Flow & Tensor Dimensions](notes/transformer-flow-dimensions.html) | [Lab 3](labs/Lab3_Multi_Head_Causal_Attention.ipynb) |
 
 ### Module 2: Modern LLM Architecture & Training
 
 | Chapter | Concept Note | Verified By |
 | :--- | :--- | :--- |
-| 2.1 | [Adam and AdamW](notes/2-1-adam-and-adamw.html) | [Lab 4](labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb) |
+| 2.1 | [Adam and AdamW](notes/2-1-adam-and-adamw.html) | [Lab 4](labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb) |
 | 2.2 | [Normalization](notes/2-2-normalization.html) | [Lab 2](labs/Lab2_RMSNorm_SwiGLU.ipynb) |
 | 2.3 | [Scaling Laws](notes/2-3-scaling-laws.html) | — |
-| 2.4 | [Learning-Rate Schedules](notes/2-4-learning-rate-schedules.html) | [Lab 4](labs/Lab4_Custom_AdamW_+_WSD_LR_Schedule.ipynb) |
+| 2.4 | [Learning-Rate Schedules](notes/2-4-learning-rate-schedules.html) | [Lab 4](labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb) |
 | 2.5 | [KV Cache and Quantization](notes/2-5-kv-cache-and-quantization.html) | — |
-| 2.6 | [Mixture of Experts (MoE)](notes/2-6-mixture-of-experts.html) | — |
+| 2.6 | [Mixture of Experts (MoE)](notes/2-6-mixture-of-experts.html) | [Lab 5](labs/Lab5_Top2_MoE_Router.ipynb) |
 
 ---
 
