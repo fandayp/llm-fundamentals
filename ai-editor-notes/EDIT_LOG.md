@@ -40,14 +40,17 @@ Before editing any lab in this repository:
 
 | Lab | Notebook File | Diagram Assets (`labs/assets/`) | Status | Git State |
 | :--- | :--- | :--- | :--- | :--- |
-| Style Guide | `LAB_STYLE_GUIDE.md` | — | Updated with Stack/Verified/Companion Note header, voice rule & manifest gates | Committed (ready to push) |
-| Lab 1 | `labs/Lab1_Causal_Attention.ipynb` | `lab1/causal_attention_pipeline.webp`, `lab1/qkt_matmul.webp` | Polished, executed (cells 1–6), header enriched, impersonal voice verified | Committed (ready to push) |
-| Lab 2 | `labs/Lab2_RMSNorm_SwiGLU.ipynb` | `lab2/rmsnorm_swiglu_architecture.webp` | Polished, executed (cells 1–5), header enriched, impersonal voice verified | Committed (ready to push) |
-| Lab 3 | `labs/Lab3_Multi_Head_Causal_Attention.ipynb` | `lab3/multihead_attention_architecture.webp` | Renamed URL-friendly, polished (cells 1–5), impersonal voice verified | Committed (ready to push) |
-| Lab 4 | `labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb` | `lab4/adamw_wsd_pipeline.webp` | Renamed URL-friendly, polished (cells 1–5), impersonal voice verified | Committed (ready to push) |
-| Lab 5 | `labs/Lab5_Top2_MoE_Router.ipynb` | `lab5/topk_moe_routing.webp` | Renamed URL-friendly, polished (cells 1–4), visually verified, impersonal voice verified | Committed (ready to push) |
-| Companion Notes | `notes/*.html` (14 files) | — | Module 1 (1.1–1.7), Module 2 (2.1–2.6), Transformer Flow Diagram | Committed & pushed (`889f32a`) |
-| Website Manifest & README | `labs/labs_manifest.json`, `README.md` | — | Machine-readable cards/snippets + bidirectional `note_to_labs` index & README previews (Labs 1–5) | Committed (ready to push) |
+| Style Guide | `LAB_STYLE_GUIDE.md` | — | Updated with Stack/Verified/Companion Note header, voice rule, URL-friendly naming & manifest gates | Committed (`36dddba`) |
+| Lab 1 | `labs/Lab1_Autograd_Backprop.ipynb` | `lab1/autograd_mlp_backprop.webp` | Polished, executed (cells 1–4), visually verified, 0 pronouns | Committed (ready to push) |
+| Lab 2 | `labs/Lab2_Causal_Attention.ipynb` | `lab2/causal_attention_pipeline.webp`, `lab2/qkt_matmul.webp` | Renumbered from Lab 1, re-executed (cells 1–6), 0 pronouns | Committed (ready to push) |
+| Lab 3 | `labs/Lab3_RMSNorm_SwiGLU.ipynb` | `lab3/rmsnorm_swiglu_architecture.webp` | Renumbered from Lab 2, polished (cells 1–5), 0 pronouns | Committed (ready to push) |
+| Lab 4 | `labs/Lab4_Multi_Head_Causal_Attention.ipynb` | `lab4/multihead_attention_architecture.webp` | Renumbered from Lab 3, polished (cells 1–5), 0 pronouns | Committed (ready to push) |
+| Lab 5 | `labs/Lab5_Custom_AdamW_WSD_LR_Schedule.ipynb` | `lab5/adamw_wsd_pipeline.webp` | Renumbered from Lab 4, polished (cells 1–5), 0 pronouns | Committed (ready to push) |
+| Lab 6 | `labs/Lab6_Top2_MoE_Router.ipynb` | `lab6/topk_moe_routing.webp` | Renumbered from Lab 5, polished (cells 1–4), 0 pronouns | Committed (ready to push) |
+| Lab 7 | `labs/Lab7_KV_Cache_INT4_Quantizer.ipynb` | `lab7/kv_cache_int4_pipeline.webp` | Polished, executed (cells 1–4), visually verified, 0 pronouns | Committed (ready to push) |
+| Lab 8 | `labs/Lab8_Inference_Engine_GQA_Sampler.ipynb` | `lab8/gqa_cache_sampler_pipeline.webp` | Merged Part 1 + Part 2, executed (cells 1–4), visually verified, 0 pronouns | Committed (ready to push) |
+| Companion Notes | `notes/*.html` (14 files) | — | Module 1 (1.1–1.7), Module 2 (2.1–2.6), Transformer Flow Diagram (12 of 14 now lab-verified!) | Committed & pushed (`889f32a`) |
+| Website Manifest & README | `labs/labs_manifest.json`, `README.md` | — | All 8 labs + bidirectional `note_to_labs` index (12 mapped notes) & 61 README links verified | Committed (ready to push) |
 | Repo Hygiene | `.gitignore`, `ai-editor-notes/EDIT_LOG.md` | — | Tracks handoff log, ignores local Python/Jupyter clutter | Committed (ready to push) |
 
 ---
@@ -111,7 +114,7 @@ Before editing any lab in this repository:
    - Updated `labs/labs_manifest.json` and `README.md` with Lab 4's card, `<details>` preview, and bidirectional badges on Note 2.1 & Note 2.4.
    - Enforced the impersonal technical voice rule (zero `I`/`me`/`my`/`we`/`you`/`your`) across all 4 labs, `LAB_STYLE_GUIDE.md`, `labs/labs_manifest.json`, and `README.md` (standardized label to `✍️ Hand-Coded — Core Implementation`).
 
-8. **Formatted & Verified `labs/Lab5_Top2_MoE_Router.ipynb` + URL-Friendly Renames**
+8. **Formatted & Verified `labs/Lab5_Top2_MoE_Router.ipynb` + URL-Friendly Renames (committed `36dddba`)**
    - Rebuilt into 13 clean cells following `LAB_STYLE_GUIDE.md` (strictly impersonal voice verified: `0` pronouns across Labs 1–5); added `PyTorch` stack pill, `Verifies` links (Note 2.6 & Note 1.6), 1-line Verified takeaway, and Authorship banner; deleted empty trailing Cell 3.
    - Consolidated Cells 1 & 2 to keep the single-pass `(indices == i).nonzero(as_tuple=True)` + `y.index_add_` implementation as `✍️ Hand-Coded — Core Implementation` (adding an `if tok_idx.numel() == 0: continue` guard and numbered comments), while comparing it against the nested `(E × k)` loop in Section 6.
    - Rendered crisp vector diagram `labs/assets/lab5/topk_moe_routing.webp` (1344×756, matching Labs 1–4 palette) when `image-generator` returned HTTP 503.
@@ -120,6 +123,18 @@ Before editing any lab in this repository:
      2. `5.2`: Switch Balance Loss sweep vs. router collapse bias (top-2 → `2.0`, top-1 → `4.0`) + Total Stored Capacity vs. Active Per-Token Parameters scaling (`E = 2..16`).
    - Updated `labs/labs_manifest.json` and `README.md` with Lab 5 card, `<details>` preview, and bidirectional badges on Note 2.6 & Note 1.6.
    - Standardized URL-friendly filenames (`Lab3_Multi_Head_Causal_Attention.ipynb`, `Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb`, `Lab5_Top2_MoE_Router.ipynb`) across all notebooks, `labs/labs_manifest.json`, `README.md`, and `LAB_STYLE_GUIDE.md`.
+
+### 2026-12-17 — Session 3 (Full 8-Lab Renumbering + Backprop, KV Cache/INT4, and GQA/Sampler Labs)
+
+9. **Renumbered Existing Labs 1–5 → Labs 2–6**
+   - Shifted `labs/assets/lab1..5` → `labs/assets/lab2..6` and renamed notebooks cleanly (`Lab2_Causal_Attention`, `Lab3_RMSNorm_SwiGLU`, `Lab4_Multi_Head_Causal_Attention`, `Lab5_Custom_AdamW_WSD_LR_Schedule`, `Lab6_Top2_MoE_Router`).
+   - Updated all internal titles, `assets/labN/` paths, stdout strings, and cross-lab callbacks (`Lab 2` → `Lab 3`), and re-executed Lab 2 so its rendered Plot 2 title also says `(Lab 2 Scores)`.
+
+10. **Built & Verified New Labs 1, 7, and 8**
+    - **Lab 1 (`labs/Lab1_Autograd_Backprop.ipynb`):** Scalar `Value` autograd + 2-layer ReLU MLP manual backprop (removed 10 debug shape prints; verified centred finite-diff errors `~1e-10`). Rendered `labs/assets/lab1/autograd_mlp_backprop.webp` + 2 plots (shared-node `e * e` accumulation & `tanh'` curve; finite-diff parity + 300-step pure-NumPy sine fit).
+    - **Lab 7 (`labs/Lab7_KV_Cache_INT4_Quantizer.ipynb`):** `kv_cache_attention_step` (`is None` cleanup; matched full SDPA to `2.38e-07`) + `quantize_int4_group`/`dequantize_int4_group` (`RMSE 0.430 → 0.231`). Rendered `labs/assets/lab7/kv_cache_int4_pipeline.webp` + 2 plots ($O(T)$ vs. $O(T^2)$ decode MACs + parity; Note 2.5 4-weight INT4 example + outlier error histogram).
+    - **Lab 8 (`labs/Lab8_Inference_Engine_GQA_Sampler.ipynb`):** Merged `Lab7_Part_1` (`StaticKVCache`, `gqa_cached_attention` with prefill/decode/chunked prefill) + `Lab7_Part_2` (`sample_next_token`, fixed `if temperature == 0.0:` greedy check + out-of-place `.scatter`). Rendered `labs/assets/lab8/gqa_cache_sampler_pipeline.webp` + 2 plots (GQA VRAM savings + 3-mode causal masks; Temperature scaling + Top-$p=0.80$ right-shift nucleus walkthrough).
+    - Synced `labs/labs_manifest.json` (8 labs, 12 mapped companion notes) and `README.md` (61 links verified); verified `0` first/second-person pronouns across all 8 notebooks.
 
 ---
 

@@ -5,14 +5,57 @@
     {
       "id": "lab-1",
       "number": 1,
+      "slug": "autograd-backprop",
+      "title": "Lab 1: Scalar Autograd (Value) & 2-Layer MLP Backpropagation",
+      "short_title": "Scalar Autograd & 2-Layer MLP Backprop",
+      "stack": [
+        "NumPy"
+      ],
+      "notebook_path": "labs/Lab1_Autograd_Backprop.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab1_Autograd_Backprop.ipynb",
+      "verified_summary": "Built scalar Value autograd (+, *, -, tanh, topological backward) and manual 2-layer ReLU MLP backprop in NumPy; verified shared-node e * e (w.grad = -12.0, b.grad = -6.0), tanh derivative (0.7864), and all 4 MLP parameter gradients against centred finite differences within 1e-6.",
+      "concepts": [
+        "Reverse-Mode Autograd",
+        "Topological Sort",
+        "Gradient Accumulation (+=)",
+        "Matrix Chain Rule",
+        "Centred Finite-Difference Check"
+      ],
+      "companion_notes": [
+        {
+          "id": "1.2",
+          "label": "Note 1.2 — Backpropagation",
+          "path": "notes/1-2-backpropagation.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-2-backpropagation.html"
+        },
+        {
+          "id": "1.1",
+          "label": "Note 1.1 — Loss and Gradient Descent",
+          "path": "notes/1-1-loss-and-gradient-descent.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-1-loss-and-gradient-descent.html"
+        }
+      ],
+      "diagrams": [
+        "labs/assets/lab1/autograd_mlp_backprop.webp"
+      ],
+      "code_preview": {
+        "language": "python",
+        "authorship": "Hand-Coded — Core Implementation",
+        "symbol": "Value, mlp_forward_backward",
+        "code": "# [Hand-Coded — Core Implementation]\nimport math\nimport numpy as np\n\n\nclass Value:\n    def __init__(self, data, parents=(), local=()):\n        self.parents = parents\n        self.data = data\n        self.local = local\n        self.grad = 0.0\n\n    def __add__(self, other):\n        if not isinstance(other, Value):\n            other = Value(other)\n        return Value(self.data + other.data, (self, other), (1, 1))\n\n    def __mul__(self, other):\n        if not isinstance(other, Value):\n            other = Value(other)\n        return Value(self.data * other.data, (self, other), (other.data, self.data))\n\n    def __sub__(self, other):\n        if not isinstance(other, Value):\n            other = Value(other)\n        return Value(self.data - other.data, (self, other), (1, -1))\n\n    def tanh(self):\n        return Value(math.tanh(self.data), (self,), (1 - math.tanh(self.data) ** 2,))\n\n    def backward(self):\n        # 1. Build topological ordering of computation graph nodes\n        path, seen = [], set()\n\n        def get_path(val):\n            # Python hashes object identity (id), so distinct Value nodes with equal data stay separate\n            if val not in seen:\n                seen.add(val)\n                for p in val.parents:\n                    get_path(p)\n                path.append(val)\n\n        get_path(self)\n\n        # 2. Propagate upstream gradients in reverse order, accumulating (+=) on shared nodes\n        self.grad = 1.0\n        for node in reversed(path):\n            for p, g in zip(node.parents, node.local):\n                p.grad += node.grad * g\n\n\ndef mlp_forward_backward(X, y, W1, b1, W2, b2):\n    # 1. Forward pass: Linear 1 -> ReLU -> Linear 2 -> MSE loss\n    N, dout = y.shape\n    z1 = X @ W1 + b1\n    h1 = np.maximum(z1, 0)\n    y_hat = h1 @ W2 + b2\n    M = N * dout\n    loss = (1 / M) * np.sum((y_hat - y) ** 2)\n\n    # 2. Backward pass: MSE -> Layer 2 -> ReLU -> Layer 1\n    dy_hat = (2 / M) * (y_hat - y)\n    db2 = dy_hat.sum(axis=0)\n    dW2 = h1.T @ dy_hat\n    dh1 = dy_hat @ W2.T\n    dz1 = dh1 * (z1 > 0).astype(int)\n    db1 = dz1.sum(axis=0)\n    dW1 = X.T @ dz1\n\n    return loss, dW1, db1, dW2, db2"
+      }
+    },
+    {
+      "id": "lab-2",
+      "number": 2,
       "slug": "causal-attention",
-      "title": "Lab 1: Scaled Dot-Product Causal Attention",
+      "title": "Lab 2: Scaled Dot-Product Causal Attention",
       "short_title": "Scaled Dot-Product Causal Attention",
       "stack": [
         "NumPy"
       ],
-      "notebook_path": "labs/Lab1_Causal_Attention.ipynb",
-      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab1_Causal_Attention.ipynb",
+      "notebook_path": "labs/Lab2_Causal_Attention.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_Causal_Attention.ipynb",
       "verified_summary": "Implemented single-head scaled dot-product causal attention from scratch in NumPy; verified probability row-sums (1.0), exact zero future weights (k=1 mask), token-0 identity (out[0] == V[0]), and reference output within 1e-4.",
       "concepts": [
         "Self-Attention",
@@ -35,8 +78,8 @@
         }
       ],
       "diagrams": [
-        "labs/assets/lab1/causal_attention_pipeline.webp",
-        "labs/assets/lab1/qkt_matmul.webp"
+        "labs/assets/lab2/causal_attention_pipeline.webp",
+        "labs/assets/lab2/qkt_matmul.webp"
       ],
       "code_preview": {
         "language": "python",
@@ -46,16 +89,16 @@
       }
     },
     {
-      "id": "lab-2",
-      "number": 2,
+      "id": "lab-3",
+      "number": 3,
       "slug": "rmsnorm-swiglu",
-      "title": "Lab 2: Pre-Norm RMSNorm + SwiGLU MLP Block",
+      "title": "Lab 3: Pre-Norm RMSNorm + SwiGLU MLP Block",
       "short_title": "Pre-Norm RMSNorm + SwiGLU MLP Block",
       "stack": [
         "PyTorch"
       ],
-      "notebook_path": "labs/Lab2_RMSNorm_SwiGLU.ipynb",
-      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_RMSNorm_SwiGLU.ipynb",
+      "notebook_path": "labs/Lab3_RMSNorm_SwiGLU.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_RMSNorm_SwiGLU.ipynb",
       "verified_summary": "Built Pre-Norm RMSNorm + bias-free SwiGLU in PyTorch; matched Note 1.6's worked RMSNorm example ([3, -1, 2, 0]) to 1e-4, verified 576 parameters (3 × 8 × 24), and confirmed finite backward gradients via sqrt(ms + eps).",
       "concepts": [
         "RMSNorm",
@@ -85,7 +128,7 @@
         }
       ],
       "diagrams": [
-        "labs/assets/lab2/rmsnorm_swiglu_architecture.webp"
+        "labs/assets/lab3/rmsnorm_swiglu_architecture.webp"
       ],
       "code_preview": {
         "language": "python",
@@ -95,16 +138,16 @@
       }
     },
     {
-      "id": "lab-3",
-      "number": 3,
+      "id": "lab-4",
+      "number": 4,
       "slug": "multi-head-causal-attention",
-      "title": "Lab 3: Multi-Head Causal Attention",
+      "title": "Lab 4: Multi-Head Causal Attention",
       "short_title": "Multi-Head Causal Attention",
       "stack": [
         "PyTorch"
       ],
-      "notebook_path": "labs/Lab3_Multi_Head_Causal_Attention.ipynb",
-      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi_Head_Causal_Attention.ipynb",
+      "notebook_path": "labs/Lab4_Multi_Head_Causal_Attention.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Multi_Head_Causal_Attention.ipynb",
       "verified_summary": "Implemented fused-QKV Multi-Head Causal Attention (F.scaled_dot_product_attention, is_causal=True) in PyTorch; verified (2, 5, 8) shape preservation, 4d² = 256 parameters, and strict causality (0.00 diff on t_0..t_3 when t_4 = 999.0).",
       "concepts": [
         "Multi-Head Attention",
@@ -128,7 +171,7 @@
         }
       ],
       "diagrams": [
-        "labs/assets/lab3/multihead_attention_architecture.webp"
+        "labs/assets/lab4/multihead_attention_architecture.webp"
       ],
       "code_preview": {
         "language": "python",
@@ -138,16 +181,16 @@
       }
     },
     {
-      "id": "lab-4",
-      "number": 4,
+      "id": "lab-5",
+      "number": 5,
       "slug": "custom-adamw-wsd-lr-schedule",
-      "title": "Lab 4: Custom AdamW Optimizer + WSD Learning-Rate Schedule",
+      "title": "Lab 5: Custom AdamW Optimizer + WSD Learning-Rate Schedule",
       "short_title": "Custom AdamW + WSD LR Schedule",
       "stack": [
         "PyTorch"
       ],
-      "notebook_path": "labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb",
-      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb",
+      "notebook_path": "labs/Lab5_Custom_AdamW_WSD_LR_Schedule.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab5_Custom_AdamW_WSD_LR_Schedule.ipynb",
       "verified_summary": "Implemented wsd_lr and SimpleAdamW from scratch in PyTorch; verified exact WSD schedule checkpoints (t = 0, 100, 500, 900, 999) to 1e-9 and matched torch.optim.AdamW parameter updates within 1e-6 over multi-step WSD training.",
       "concepts": [
         "AdamW (Decoupled Weight Decay)",
@@ -171,7 +214,7 @@
         }
       ],
       "diagrams": [
-        "labs/assets/lab4/adamw_wsd_pipeline.webp"
+        "labs/assets/lab5/adamw_wsd_pipeline.webp"
       ],
       "code_preview": {
         "language": "python",
@@ -181,16 +224,16 @@
       }
     },
     {
-      "id": "lab-5",
-      "number": 5,
+      "id": "lab-6",
+      "number": 6,
       "slug": "top-2-moe-router",
-      "title": "Lab 5: Top-2 Mixture-of-Experts (MoE) Router",
+      "title": "Lab 6: Top-2 Mixture-of-Experts (MoE) Router",
       "short_title": "Top-2 Mixture-of-Experts (MoE) Router",
       "stack": [
         "PyTorch"
       ],
-      "notebook_path": "labs/Lab5_Top2_MoE_Router.ipynb",
-      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab5_Top2_MoE_Router.ipynb",
+      "notebook_path": "labs/Lab6_Top2_MoE_Router.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab6_Top2_MoE_Router.ipynb",
       "verified_summary": "Implemented sparse Top-2 TopKMoE (E=4, k=2) in PyTorch; matched brute-force dense expert outputs to 1e-6, verified gradient flow into router.weight, and confirmed Switch Balance Loss (1.0490 normal vs. exact 2.0000 under 2-of-4 collapse).",
       "concepts": [
         "Sparse Top-k Routing",
@@ -214,7 +257,7 @@
         }
       ],
       "diagrams": [
-        "labs/assets/lab5/topk_moe_routing.webp"
+        "labs/assets/lab6/topk_moe_routing.webp"
       ],
       "code_preview": {
         "language": "python",
@@ -222,102 +265,249 @@
         "symbol": "TopKMoE",
         "code": "# [Hand-Coded — Core Implementation]\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n\nclass TopKMoE(nn.Module):\n    def __init__(self, d: int, hidden: int, n_experts: int = 4, k: int = 2):\n        super().__init__()\n        # 1. Store expert/routing config and define bias-free router (d -> n_experts)\n        self.n_experts = n_experts\n        self.k = k\n        self.router = nn.Linear(d, n_experts, bias=False)\n\n        # 2. Define n_experts independent 2-layer ReLU MLPs inside nn.ModuleList\n        self.experts = nn.ModuleList([\n            nn.Sequential(\n                nn.Linear(d, hidden, bias=False),\n                nn.ReLU(),\n                nn.Linear(hidden, d, bias=False),\n            )\n            for _ in range(n_experts)\n        ])\n\n    def forward(self, x: torch.Tensor):\n        # x: (N, d)\n        N, d = x.shape\n\n        # 1. Compute router probabilities, top-k values/indices, and renormalized gate weights\n        router_p = torch.softmax(self.router(x), dim=-1)\n        w_g, indices = torch.topk(router_p, k=self.k, dim=-1)\n        w_g = w_g / torch.sum(w_g, dim=-1, keepdim=True)\n\n        # 2. Dispatch each active expert once and scatter weighted outputs via index_add_\n        y = torch.zeros_like(x)\n        counter = torch.zeros(self.n_experts, device=x.device)\n        for i in range(self.n_experts):\n            tok_idx, expert_idx = (indices == i).nonzero(as_tuple=True)\n            if tok_idx.numel() == 0:\n                continue\n            x_ = x[tok_idx]                           # (t_, d)\n            w_ = w_g[tok_idx, expert_idx].view(-1, 1) # (t_,) -> (t_, 1)\n\n            expert_out = self.experts[i](x_)\n            y.index_add_(0, tok_idx, expert_out * w_)\n\n            counter[i] += tok_idx.shape[0]\n\n        # 3. Compute scalar Switch balance loss: E * sum(f_e * P_e)\n        counter = counter / (N * self.k)\n        loss = self.n_experts * (counter * router_p.mean(dim=0)).sum()\n\n        # 4. Return output tensor (N, d) and scalar balance loss\n        return y, loss"
       }
+    },
+    {
+      "id": "lab-7",
+      "number": 7,
+      "slug": "kv-cache-int4-quantizer",
+      "title": "Lab 7: Single-Token KV Cache Step & Group INT4 Quantizer",
+      "short_title": "KV Cache Decode Step & Group INT4 Quantizer",
+      "stack": [
+        "PyTorch"
+      ],
+      "notebook_path": "labs/Lab7_KV_Cache_INT4_Quantizer.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab7_KV_Cache_INT4_Quantizer.ipynb",
+      "verified_summary": "Built incremental kv_cache_attention_step and group-wise INT4 quantizer in PyTorch; matched full causal SDPA within 1e-6 (2.38e-07), matched Note 2.5's 4-weight INT4 example, verified all-zero block safety, and cut outlier RMSE from 0.430 to 0.231 (group-32).",
+      "concepts": [
+        "KV Caching",
+        "Autoregressive Decode",
+        "Group-Wise INT4 Quantization",
+        "Outlier Isolation",
+        "NaN-Safe Scale Clamping"
+      ],
+      "companion_notes": [
+        {
+          "id": "2.5",
+          "label": "Note 2.5 — KV Cache and Quantization",
+          "path": "notes/2-5-kv-cache-and-quantization.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-5-kv-cache-and-quantization.html"
+        },
+        {
+          "id": "1.5",
+          "label": "Note 1.5 — Attention",
+          "path": "notes/1-5-attention.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-5-attention.html"
+        }
+      ],
+      "diagrams": [
+        "labs/assets/lab7/kv_cache_int4_pipeline.webp"
+      ],
+      "code_preview": {
+        "language": "python",
+        "authorship": "Hand-Coded — Core Implementation",
+        "symbol": "kv_cache_attention_step, quantize_int4_group, dequantize_int4_group",
+        "code": "# [Hand-Coded — Core Implementation]\nimport math\nimport torch\nimport torch.nn.functional as F\n\n\ndef kv_cache_attention_step(q_new, k_new, v_new, k_cache=None, v_cache=None):\n    # q_new, k_new, v_new: (B, H, 1, d_k)\n    # k_cache, v_cache: None or (B, H, T_past, d_k)\n    B, H, _, d_k = q_new.shape\n\n    # 1. Append k_new, v_new to k_cache, v_cache along dim=2 (handling empty initial cache)\n    if k_cache is None:\n        k_cache = k_new\n    else:\n        k_cache = torch.cat([k_cache, k_new], dim=2)\n\n    if v_cache is None:\n        v_cache = v_new\n    else:\n        v_cache = torch.cat([v_cache, v_new], dim=2)\n\n    # 2. Compute scaled dot-product attention for q_new against all cached K, V\n    out = torch.softmax((q_new @ k_cache.permute(0, 1, 3, 2)) / math.sqrt(d_k), dim=-1) @ v_cache\n\n    # 3. Return single-token output (B, H, 1, d_k) and updated caches\n    return out, k_cache, v_cache\n\n\ndef quantize_int4_group(w: torch.Tensor, group_size: int = 32):\n    # 1. Save original shape and group weights into (-1, group_size)\n    orig_shape = w.shape\n    w = w.reshape(-1, group_size)\n\n    # 2. Compute per-group symmetric INT4 scale (clamped at 1e-8 to avoid 0/0 NaN)\n    s = torch.clamp(w.abs().max(dim=1, keepdim=True).values, min=1e-8) / 7\n\n    # 3. Round, clamp to [-7, 7], and store as int8\n    q = torch.clip(torch.round(w / s), min=-7, max=7).to(torch.int8)\n\n    return q, s, orig_shape\n\n\ndef dequantize_int4_group(q: torch.Tensor, scale: torch.Tensor, orig_shape) -> torch.Tensor:\n    # 1. Cast quantized integers to float, multiply by per-group scale, and restore shape\n    w_hat = q.to(torch.float) * scale\n    return w_hat.reshape(orig_shape)"
+      }
+    },
+    {
+      "id": "lab-8",
+      "number": 8,
+      "slug": "inference-engine-gqa-sampler",
+      "title": "Lab 8: LLM Inference Engine — Static GQA KV Cache & Top-k / Top-p Sampler",
+      "short_title": "Static GQA KV Cache & Top-k / Top-p Sampler",
+      "stack": [
+        "PyTorch"
+      ],
+      "notebook_path": "labs/Lab8_Inference_Engine_GQA_Sampler.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab8_Inference_Engine_GQA_Sampler.ipynb",
+      "verified_summary": "Built StaticKVCache, mode-aware GQA attention (H_q=8, H_kv=2), and sample_next_token in PyTorch; matched full causal GQA SDPA within 1e-6 across prefill + decode + chunked prefill, and verified greedy (T=0), pure temperature, top_k=2, and right-shifted top_p=0.80 sampling.",
+      "concepts": [
+        "Static KV Cache",
+        "Grouped-Query Attention (GQA)",
+        "Prefill vs. Chunked vs. Decode Masking",
+        "Temperature Scaling",
+        "Top-k & Top-p Nucleus Sampling"
+      ],
+      "companion_notes": [
+        {
+          "id": "2.5",
+          "label": "Note 2.5 — KV Cache and Quantization",
+          "path": "notes/2-5-kv-cache-and-quantization.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-5-kv-cache-and-quantization.html"
+        },
+        {
+          "id": "1.5",
+          "label": "Note 1.5 — Attention",
+          "path": "notes/1-5-attention.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-5-attention.html"
+        },
+        {
+          "id": "1.3",
+          "label": "Note 1.3 — Softmax and Cross-Entropy",
+          "path": "notes/1-3-softmax-and-cross-entropy.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-3-softmax-and-cross-entropy.html"
+        }
+      ],
+      "diagrams": [
+        "labs/assets/lab8/gqa_cache_sampler_pipeline.webp"
+      ],
+      "code_preview": {
+        "language": "python",
+        "authorship": "Hand-Coded — Core Implementation",
+        "symbol": "StaticKVCache, gqa_cached_attention, sample_next_token",
+        "code": "# [Hand-Coded — Core Implementation]\nimport torch\nimport torch.nn.functional as F\n\n\nclass StaticKVCache:\n    def __init__(self, B, H_kv, max_seq_len, d_k, dtype=torch.float32):\n        # 1. Pre-allocate fixed K/V buffers and initialize sequence cursor\n        self.k_cache = torch.zeros(B, H_kv, max_seq_len, d_k, dtype=dtype)\n        self.v_cache = torch.zeros(B, H_kv, max_seq_len, d_k, dtype=dtype)\n        self.pos = 0\n\n    def update(self, k_new, v_new):\n        # 2. Write incoming (B, H_kv, T, d_k) slice in-place and advance cursor\n        B, H_kv, T, d_k = k_new.shape\n        self.k_cache[:, :, self.pos:self.pos + T, :] = k_new\n        self.v_cache[:, :, self.pos:self.pos + T, :] = v_new\n        self.pos += T\n\n        return self.k_cache[:, :, :self.pos, :], self.v_cache[:, :, :self.pos, :]\n\n\ndef gqa_cached_attention(q, k_new, v_new, cache):\n    _, H_q, T_q, _ = q.shape\n    _, H_kv, _, _ = k_new.shape\n\n    # 1. Append new K/V into static cache and expand KV heads to match H_q\n    k, v = cache.update(k_new, v_new)\n    k = k.repeat_interleave(H_q // H_kv, dim=1)\n    v = v.repeat_interleave(H_q // H_kv, dim=1)\n\n    # 2. Dispatch mode-aware SDPA: single-token decode, full prefill, or chunked prefill\n    T_k = k.shape[2]\n    if T_q == 1:\n        out = F.scaled_dot_product_attention(q, k, v, is_causal=False)\n    elif T_q == T_k:\n        out = F.scaled_dot_product_attention(q, k, v, is_causal=True)\n    else:\n        mask = torch.ones(T_q, T_k, dtype=torch.bool, device=q.device).tril(diagonal=T_k - T_q)\n        out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)\n\n    return out\n\n\ndef sample_next_token(logits, temperature=1.0, top_k=None, top_p=None):\n    # 1. Greedy shortcut when temperature == 0.0 (avoids division by zero)\n    if temperature == 0.0:\n        return logits.argmax().item()\n\n    # 2. Scale logits by temperature (clones/creates a fresh tensor so caller's logits stay untouched)\n    logits = logits / temperature\n\n    # 3. Optional Top-k filtering: mask values strictly below the k-th largest logit\n    if top_k is not None:\n        thresh = torch.topk(logits, top_k).values[-1]\n        mask = logits < thresh\n        logits = logits.masked_fill(mask, float(\"-inf\"))\n\n    # 4. Optional Top-p (nucleus) filtering with right-shift to retain the threshold-crossing token\n    if top_p is not None:\n        sorted_logits, sorted_idx = torch.sort(logits, descending=True)\n        cum_probs = torch.cumsum(F.softmax(sorted_logits, dim=-1), dim=-1)\n        remove = cum_probs > top_p\n        remove[1:] = remove[:-1].clone()\n        remove[0] = False\n        sorted_logits = sorted_logits.masked_fill(remove, float(\"-inf\"))\n        logits = logits.scatter(0, sorted_idx, sorted_logits)\n\n    # 5. Convert filtered logits to probabilities and sample one token ID\n    probs = F.softmax(logits, dim=-1)\n    return torch.multinomial(probs, 1).item()"
+      }
     }
   ],
   "note_to_labs": {
-    "notes/1-5-attention.html": [
+    "notes/1-2-backpropagation.html": [
       {
         "id": "lab-1",
         "number": 1,
-        "label": "Lab 1 — Scaled Dot-Product Causal Attention",
-        "notebook_path": "labs/Lab1_Causal_Attention.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab1_Causal_Attention.ipynb"
+        "label": "Lab 1 — Scalar Autograd & 2-Layer MLP Backprop",
+        "notebook_path": "labs/Lab1_Autograd_Backprop.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab1_Autograd_Backprop.ipynb"
+      }
+    ],
+    "notes/1-1-loss-and-gradient-descent.html": [
+      {
+        "id": "lab-1",
+        "number": 1,
+        "label": "Lab 1 — Scalar Autograd & 2-Layer MLP Backprop",
+        "notebook_path": "labs/Lab1_Autograd_Backprop.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab1_Autograd_Backprop.ipynb"
+      }
+    ],
+    "notes/1-5-attention.html": [
+      {
+        "id": "lab-2",
+        "number": 2,
+        "label": "Lab 2 — Scaled Dot-Product Causal Attention",
+        "notebook_path": "labs/Lab2_Causal_Attention.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_Causal_Attention.ipynb"
       },
       {
-        "id": "lab-3",
-        "number": 3,
-        "label": "Lab 3 — Multi-Head Causal Attention",
-        "notebook_path": "labs/Lab3_Multi_Head_Causal_Attention.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi_Head_Causal_Attention.ipynb"
+        "id": "lab-4",
+        "number": 4,
+        "label": "Lab 4 — Multi-Head Causal Attention",
+        "notebook_path": "labs/Lab4_Multi_Head_Causal_Attention.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Multi_Head_Causal_Attention.ipynb"
+      },
+      {
+        "id": "lab-7",
+        "number": 7,
+        "label": "Lab 7 — KV Cache Decode Step & Group INT4 Quantizer",
+        "notebook_path": "labs/Lab7_KV_Cache_INT4_Quantizer.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab7_KV_Cache_INT4_Quantizer.ipynb"
+      },
+      {
+        "id": "lab-8",
+        "number": 8,
+        "label": "Lab 8 — Static GQA KV Cache & Top-k / Top-p Sampler",
+        "notebook_path": "labs/Lab8_Inference_Engine_GQA_Sampler.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab8_Inference_Engine_GQA_Sampler.ipynb"
       }
     ],
     "notes/1-3-softmax-and-cross-entropy.html": [
       {
-        "id": "lab-1",
-        "number": 1,
-        "label": "Lab 1 — Scaled Dot-Product Causal Attention",
-        "notebook_path": "labs/Lab1_Causal_Attention.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab1_Causal_Attention.ipynb"
+        "id": "lab-2",
+        "number": 2,
+        "label": "Lab 2 — Scaled Dot-Product Causal Attention",
+        "notebook_path": "labs/Lab2_Causal_Attention.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_Causal_Attention.ipynb"
+      },
+      {
+        "id": "lab-8",
+        "number": 8,
+        "label": "Lab 8 — Static GQA KV Cache & Top-k / Top-p Sampler",
+        "notebook_path": "labs/Lab8_Inference_Engine_GQA_Sampler.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab8_Inference_Engine_GQA_Sampler.ipynb"
       }
     ],
     "notes/1-6-the-transformer-block.html": [
       {
-        "id": "lab-2",
-        "number": 2,
-        "label": "Lab 2 — Pre-Norm RMSNorm + SwiGLU MLP Block",
-        "notebook_path": "labs/Lab2_RMSNorm_SwiGLU.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_RMSNorm_SwiGLU.ipynb"
+        "id": "lab-3",
+        "number": 3,
+        "label": "Lab 3 — Pre-Norm RMSNorm + SwiGLU MLP Block",
+        "notebook_path": "labs/Lab3_RMSNorm_SwiGLU.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_RMSNorm_SwiGLU.ipynb"
       },
       {
-        "id": "lab-5",
-        "number": 5,
-        "label": "Lab 5 — Top-2 Mixture-of-Experts (MoE) Router",
-        "notebook_path": "labs/Lab5_Top2_MoE_Router.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab5_Top2_MoE_Router.ipynb"
+        "id": "lab-6",
+        "number": 6,
+        "label": "Lab 6 — Top-2 Mixture-of-Experts (MoE) Router",
+        "notebook_path": "labs/Lab6_Top2_MoE_Router.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab6_Top2_MoE_Router.ipynb"
       }
     ],
     "notes/1-7-activation-functions.html": [
       {
-        "id": "lab-2",
-        "number": 2,
-        "label": "Lab 2 — Pre-Norm RMSNorm + SwiGLU MLP Block",
-        "notebook_path": "labs/Lab2_RMSNorm_SwiGLU.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_RMSNorm_SwiGLU.ipynb"
+        "id": "lab-3",
+        "number": 3,
+        "label": "Lab 3 — Pre-Norm RMSNorm + SwiGLU MLP Block",
+        "notebook_path": "labs/Lab3_RMSNorm_SwiGLU.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_RMSNorm_SwiGLU.ipynb"
       }
     ],
     "notes/2-2-normalization.html": [
       {
-        "id": "lab-2",
-        "number": 2,
-        "label": "Lab 2 — Pre-Norm RMSNorm + SwiGLU MLP Block",
-        "notebook_path": "labs/Lab2_RMSNorm_SwiGLU.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab2_RMSNorm_SwiGLU.ipynb"
+        "id": "lab-3",
+        "number": 3,
+        "label": "Lab 3 — Pre-Norm RMSNorm + SwiGLU MLP Block",
+        "notebook_path": "labs/Lab3_RMSNorm_SwiGLU.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_RMSNorm_SwiGLU.ipynb"
       }
     ],
     "notes/transformer-flow-dimensions.html": [
       {
-        "id": "lab-3",
-        "number": 3,
-        "label": "Lab 3 — Multi-Head Causal Attention",
-        "notebook_path": "labs/Lab3_Multi_Head_Causal_Attention.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab3_Multi_Head_Causal_Attention.ipynb"
+        "id": "lab-4",
+        "number": 4,
+        "label": "Lab 4 — Multi-Head Causal Attention",
+        "notebook_path": "labs/Lab4_Multi_Head_Causal_Attention.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Multi_Head_Causal_Attention.ipynb"
       }
     ],
     "notes/2-1-adam-and-adamw.html": [
       {
-        "id": "lab-4",
-        "number": 4,
-        "label": "Lab 4 — Custom AdamW + WSD LR Schedule",
-        "notebook_path": "labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb"
+        "id": "lab-5",
+        "number": 5,
+        "label": "Lab 5 — Custom AdamW + WSD LR Schedule",
+        "notebook_path": "labs/Lab5_Custom_AdamW_WSD_LR_Schedule.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab5_Custom_AdamW_WSD_LR_Schedule.ipynb"
       }
     ],
     "notes/2-4-learning-rate-schedules.html": [
       {
-        "id": "lab-4",
-        "number": 4,
-        "label": "Lab 4 — Custom AdamW + WSD LR Schedule",
-        "notebook_path": "labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab4_Custom_AdamW_WSD_LR_Schedule.ipynb"
+        "id": "lab-5",
+        "number": 5,
+        "label": "Lab 5 — Custom AdamW + WSD LR Schedule",
+        "notebook_path": "labs/Lab5_Custom_AdamW_WSD_LR_Schedule.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab5_Custom_AdamW_WSD_LR_Schedule.ipynb"
       }
     ],
     "notes/2-6-mixture-of-experts.html": [
       {
-        "id": "lab-5",
-        "number": 5,
-        "label": "Lab 5 — Top-2 Mixture-of-Experts (MoE) Router",
-        "notebook_path": "labs/Lab5_Top2_MoE_Router.ipynb",
-        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab5_Top2_MoE_Router.ipynb"
+        "id": "lab-6",
+        "number": 6,
+        "label": "Lab 6 — Top-2 Mixture-of-Experts (MoE) Router",
+        "notebook_path": "labs/Lab6_Top2_MoE_Router.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab6_Top2_MoE_Router.ipynb"
+      }
+    ],
+    "notes/2-5-kv-cache-and-quantization.html": [
+      {
+        "id": "lab-7",
+        "number": 7,
+        "label": "Lab 7 — KV Cache Decode Step & Group INT4 Quantizer",
+        "notebook_path": "labs/Lab7_KV_Cache_INT4_Quantizer.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab7_KV_Cache_INT4_Quantizer.ipynb"
+      },
+      {
+        "id": "lab-8",
+        "number": 8,
+        "label": "Lab 8 — Static GQA KV Cache & Top-k / Top-p Sampler",
+        "notebook_path": "labs/Lab8_Inference_Engine_GQA_Sampler.ipynb",
+        "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab8_Inference_Engine_GQA_Sampler.ipynb"
       }
     ]
   }
