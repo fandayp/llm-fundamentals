@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>2.1 Adam and AdamW — Concept Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
@@ -16,19 +19,22 @@
   });"></script>
 <style>
   :root {
-    --bg: #ffffff;
-    --surface: #f8fafc;
-    --border: #e2e8f0;
-    --text: #0f172a;
-    --muted: #475569;
-    --accent: #2563eb;
-    --accent-soft: #eff6ff;
-    --code-bg: #1e293b;
-    --code-text: #f8fafc;
+    --bg: #faf6f0;
+    --surface: #fffdf9;
+    --surface-alt: #f3ece1;
+    --border: #e5dacb;
+    --text: #2c221c;
+    --muted: #625246;
+    --accent: #4f6d52;
+    --accent-deep: #3d5640;
+    --accent-soft: #ecf2eb;
+    --accent-border: #c6d6c4;
+    --code-bg: #201a16;
+    --code-text: #f4eee6;
   }
   * { box-sizing: border-box; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     line-height: 1.65;
     color: var(--text);
     background: var(--bg);
@@ -117,7 +123,7 @@
     margin: 1.25rem 0;
   }
   code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.9em;
   }
   p code, li code, td code {
@@ -156,7 +162,7 @@
     margin-bottom: 1.5rem;
   }
   .note-nav a {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.82rem;
     color: var(--muted);
     text-decoration: none;
@@ -167,9 +173,9 @@
     text-underline-offset: 4px;
   }
   .ai-disclaimer {
-    background: #f8fafc;
+    background: var(--surface-alt);
     border: 1px solid var(--border);
-    border-left: 3px solid var(--muted);
+    border-left: 3px solid var(--accent);
     border-radius: 0 6px 6px 0;
     padding: 0.75rem 1rem;
     margin: 0 0 1.75rem;
@@ -178,6 +184,81 @@
   }
   .ai-disclaimer strong {
     color: var(--text);
+  }
+  h1, h2 {
+    font-family: "Lora", Georgia, Cambria, "Times New Roman", serif;
+    font-weight: 500;
+  }
+  a {
+    color: var(--accent-deep);
+  }
+  th {
+    background: var(--surface-alt);
+  }
+  tr:nth-child(even) td {
+    background: #f8f3eb;
+  }
+  p code, li code, td code {
+    background: var(--surface-alt);
+  }
+  .related-labs {
+    margin-top: 3rem;
+    padding: 1.15rem 1.35rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 10px 10px 0;
+  }
+  .related-labs-title {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.76rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin: 0 0 0.75rem;
+  }
+  .related-labs ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .related-labs li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.5rem 0;
+    margin: 0;
+    border-top: 1px solid var(--border);
+    font-size: 0.92rem;
+  }
+  .related-labs li:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .related-labs li:last-child {
+    padding-bottom: 0;
+  }
+  .related-labs-links {
+    display: inline-flex;
+    gap: 0.5rem;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+  }
+  .related-labs-links a {
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .related-labs-links a:hover {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-deep);
   }
 </style>
 </head>
@@ -190,7 +271,7 @@
   <div class="meta">Dec 5&ndash;6, 2026 &middot; Builds on: 1.1 Loss and gradient descent &middot; Next: 2.2 Normalization</div>
 </header>
 <div class="ai-disclaimer" role="note">
-  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning through the curriculum. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+  <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
 </div>
 
 
@@ -511,6 +592,20 @@ for g in (2.0, -2.0, 2.0):
     </tr>
   </tbody>
 </table>
+
+
+<section class="related-labs" aria-label="Related From-Scratch Labs">
+  <div class="related-labs-title">Related From-Scratch Lab</div>
+  <ul>
+    <li>
+      <span>Lab 5 — Custom AdamW + WSD LR Schedule</span>
+      <span class="related-labs-links">
+        <a href="https://github.com/fandayp/llm-fundamentals/blob/main/labs/Lab5_Custom_AdamW_WSD_LR_Schedule.ipynb" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>
+        <a href="https://colab.research.google.com/github/fandayp/llm-fundamentals/blob/main/labs/Lab5_Custom_AdamW_WSD_LR_Schedule.ipynb" target="_blank" rel="noopener noreferrer">Colab &#8599;</a>
+      </span>
+    </li>
+  </ul>
+</section>
 
 </body>
 </html>
