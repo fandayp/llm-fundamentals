@@ -338,7 +338,7 @@
     </div>
   </header>
   <div class="ai-disclaimer" role="note">
-    <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+    <strong>Disclaimer:</strong> These study notes are AI-generated to guide structured learning. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
   </div>
 
 
@@ -346,20 +346,20 @@
     Normal software is easy to test: <code>add(2, 3)</code> always returns <code>5</code>. An AI app is messy. Ask an LLM to explain the Arabic root <code>k-t-b</code> twice and it writes two different paragraphs—both might be great, or one might quietly invent a fake Quranic verse!
   </p>
   <p>
-    <strong>Evals</strong> (evaluations) are your automated grading system for AI apps. Instead of testing 3 prompts by hand and guessing &ldquo;looks good to me&rdquo; (<em>vibe checking</em>), you run a fixed <strong>golden test set</strong> every time you edit a prompt, change RAG, or swap models. Fast <strong>Python code graders</strong> check every black-and-white rule first, and a calibrated <strong>LLM-as-a-Judge</strong> grades only the open-ended qualities that code cannot check.
+    <strong>Evals</strong> (evaluations) are the automated grading system for AI apps. Instead of testing 3 prompts by hand and guessing &ldquo;looks good enough&rdquo; (<em>vibe checking</em>), teams run a fixed <strong>golden test set</strong> on every prompt edit, RAG update, or model swap. Fast <strong>Python code graders</strong> check every black-and-white rule first, and a calibrated <strong>LLM-as-a-Judge</strong> grades only the open-ended qualities that code cannot check.
   </p>
 
   <h2>Key Terms</h2>
   <ul>
-    <li><strong>Golden dataset (eval set):</strong> A fixed, hand-checked set of test inputs plus expected facts (start with $30\text{--}100$ real cases). Keep it locked so you can compare v1 against v2 fairly.</li>
+    <li><strong>Golden dataset (eval set):</strong> A fixed, hand-checked set of test inputs plus expected facts (start with $30\text{--}100$ real cases). Keep it locked so v1 and v2 can be compared fairly.</li>
     <li><strong>Deterministic (code-based) grader:</strong> Plain Python assertions—exact verse match, Pydantic JSON schema check, tool-name match, or Word Error Rate. Free, under $1\text{ ms}$, and $100\%$ repeatable.</li>
     <li><strong>LLM-as-a-Judge:</strong> Using a strong LLM with a strict scoring checklist (usually binary <code>PASS</code>/<code>FAIL</code>) to grade subjective qualities like mnemonic clarity or faithfulness to notes.</li>
     <li><strong>Faithfulness (groundedness):</strong> Whether every claim in the answer is backed by the retrieved notes or tool outputs, with zero made-up extras.</li>
     <li><strong>WER (Word Error Rate):</strong> How many words a speech-to-text model (like <code>faster-whisper</code>) swapped, dropped, or inserted compared to the true transcript. Lower is better ($0\%$ = perfect).</li>
-    <li><strong>Cohen&rsquo;s Kappa ($\kappa$):</strong> A score from $-1$ to $+1$ measuring how well your LLM judge agrees with a human grader <em>after subtracting lucky random guesses</em>.</li>
+    <li><strong>Cohen&rsquo;s Kappa ($\kappa$):</strong> A score from $-1$ to $+1$ measuring how well an LLM judge agrees with a human grader <em>after subtracting lucky random guesses</em>.</li>
     <li><strong>Position bias &amp; verbosity bias:</strong> Common LLM-judge bugs where the judge quietly favors whichever answer appears first (&ldquo;Option A&rdquo;) or whichever answer is longer, even when it is worse.</li>
-    <li><strong>Component isolation:</strong> Testing each piece separately (for example, ASR audio $\to$ text vs. clean text $\to$ LLM) so you know <em>which</em> box actually broke.</li>
-    <li><strong>Data contamination:</strong> Accidentally leaking golden eval questions into your fine-tuning dataset, which makes test scores look artificially high while real-world quality stays weak.</li>
+    <li><strong>Component isolation:</strong> Testing each piece separately (for example, ASR audio $\to$ text vs. clean text $\to$ LLM) to pinpoint <em>which</em> box actually broke.</li>
+    <li><strong>Data contamination:</strong> Accidentally leaking golden eval questions into a fine-tuning dataset, which makes test scores look artificially high while real-world quality stays weak.</li>
   </ul>
 
   <h2>The Big Picture: The 3-Tier Eval Pyramid</h2>
@@ -410,7 +410,7 @@
 
   <h3>Part 1: Deterministic Metrics (WER, Precision &amp; Recall)</h3>
   <p>
-    Before touching an LLM judge, measure everything you can compute with exact math:
+    Before touching an LLM judge, measure everything computable with exact math:
   </p>
 
   <div class="math-box">
@@ -424,20 +424,20 @@
   <p><strong>Line by line:</strong></p>
   <ul>
     <li><strong>WER (Word Error Rate):</strong> Compare a spoken transcript against the true reference sentence of length $N_{\text{ref}}$ words. Count the minimum word edits needed: <strong>$S$</strong> substitutions (wrong word), <strong>$D$</strong> deletions (missing word), and <strong>$I$</strong> insertions (extra word). If $1$ word out of $4$ is swapped, $\text{WER} = \frac{1}{4} = 25\%$.</li>
-    <li><strong>Precision &amp; Recall (for bug-catching graders):</strong> Treat a real failure as the &ldquo;positive&rdquo; case you want to catch.
+    <li><strong>Precision &amp; Recall (for bug-catching graders):</strong> Treat a real failure as the &ldquo;positive&rdquo; case to catch.
       <ul>
-        <li><strong>Precision:</strong> Out of all answers your grader flagged as broken, how many were <em>actually</em> broken? (High precision = few false alarms.)</li>
-        <li><strong>Recall:</strong> Out of all truly broken answers, how many did your grader catch? (High recall = few bugs slipping into production.)</li>
+        <li><strong>Precision:</strong> Out of all answers the grader flagged as broken, how many were <em>actually</em> broken? (High precision = few false alarms.)</li>
+        <li><strong>Recall:</strong> Out of all truly broken answers, how many did the grader catch? (High recall = few bugs slipping into production.)</li>
       </ul>
     </li>
   </ul>
 
   <h3>Part 2: Calibrating an LLM Judge with Cohen&rsquo;s Kappa ($\kappa$)</h3>
   <p>
-    <strong>Why raw percent agreement lies:</strong> Suppose your app already passes $80\%$ of the time ($16$ <code>PASS</code>, $4$ <code>FAIL</code> out of $20$). A completely broken, lazy judge that blindly prints <code>PASS</code> on every single example gets <strong>$80\%$ raw agreement</strong> with you—even though it caught <strong>zero</strong> real bugs!
+    <strong>Why raw percent agreement lies:</strong> Suppose an app already passes $80\%$ of the time ($16$ <code>PASS</code>, $4$ <code>FAIL</code> out of $20$). A completely broken, lazy judge that blindly prints <code>PASS</code> on every single example gets <strong>$80\%$ raw agreement</strong> with human labels—even though it caught <strong>zero</strong> real bugs!
   </p>
   <p>
-    <strong>Cohen&rsquo;s Kappa ($\kappa$)</strong> fixes that trick by comparing your judge&rsquo;s observed agreement ($p_o$) against the agreement it would get purely by chance ($p_e$):
+    <strong>Cohen&rsquo;s Kappa ($\kappa$)</strong> fixes that trick by comparing the judge&rsquo;s observed agreement ($p_o$) against the agreement it would get purely by chance ($p_e$):
   </p>
 
   <div class="math-box">
@@ -506,14 +506,14 @@
   <ol>
     <li><strong>Use binary <code>PASS/FAIL</code> criteria, not 1&ndash;5 scales:</strong> Humans barely agree on whether an explanation is a &ldquo;3&rdquo; or a &ldquo;4&rdquo;, so an LLM judge won&rsquo;t either. Split quality into clear yes/no checkboxes (e.g., <em>&ldquo;Does the Indonesian mnemonic mention the root meaning &lsquo;writing&rsquo; without contradicting the SQLite card?&rdquo;</em>).</li>
     <li><strong>Swap A/B order for pairwise comparisons:</strong> When comparing Model A vs. Model B side-by-side, run the judge twice—once with <code>(A, B)</code> and once with <code>(B, A)</code>. Only crown a winner if the same model wins in <em>both</em> positions; otherwise record a <code>TIE</code>.</li>
-    <li><strong>Use a different model family + temperature $0.0$ + quote-before-verdict:</strong> Avoid letting Model X grade Model X (self-preference bias). Force JSON output where the judge writes a short <code>evidence</code> quote <em>before</em> its <code>pass: true/false</code> field—just like showing your work before circling the final answer.</li>
+    <li><strong>Use a different model family + temperature $0.0$ + quote-before-verdict:</strong> Avoid letting Model X grade Model X (self-preference bias). Force JSON output where the judge writes a short <code>evidence</code> quote <em>before</em> its <code>pass: true/false</code> field—just like showing written work before circling the final answer.</li></li>
   </ol>
 
   <h2>Worked Examples by Hand</h2>
 
   <h3>Worked Example A: Computing Cohen&rsquo;s $\kappa$ on 20 Study Cards</h3>
   <p>
-    You hand-label $N = 20$ generated Arabic study cards: <strong>$16$ are good (<code>PASS</code>)</strong> and <strong>$4$ are bad (<code>FAIL</code>)</strong>. Let&rsquo;s grade two LLM judges against your labels:
+    Suppose a human grader hand-labels $N = 20$ generated Arabic study cards: <strong>$16$ are good (<code>PASS</code>)</strong> and <strong>$4$ are bad (<code>FAIL</code>)</strong>. Now grade two LLM judges against those human labels:
   </p>
 
   <div class="math-box">
@@ -530,12 +530,12 @@
   </div>
 
   <p>
-    Notice also Judge 2&rsquo;s bug-catching Precision and Recall (treating <code>FAIL</code> as the bug we want to catch): it caught $3$ of the $4$ real bugs ($\text{Recall} = 3/4 = \mathbf{75\%}$) and had $1$ false alarm out of $4$ flags ($\text{Precision} = 3/4 = \mathbf{75\%}$).
+    Notice also Judge 2&rsquo;s bug-catching Precision and Recall (treating <code>FAIL</code> as the target bug class): it caught $3$ of the $4$ real bugs ($\text{Recall} = 3/4 = \mathbf{75\%}$) and had $1$ false alarm out of $4$ flags ($\text{Precision} = 3/4 = \mathbf{75\%}$).
   </p>
 
   <h3>Worked Example B: Isolating ASR vs. LLM Errors (Voice Pipeline)</h3>
   <p>
-    Suppose you run $10$ spoken Arabic queries through <code>faster-whisper</code> $\to$ your MCP agent, and end-to-end accuracy is only <strong>$70\%$ ($7/10$)</strong>. Should you rewrite your LLM prompt? First run the <strong>exact same $10$ queries</strong> using clean ground-truth text (skipping ASR):
+    Suppose $10$ spoken Arabic queries run through <code>faster-whisper</code> $\to$ the MCP agent, and end-to-end accuracy is only <strong>$70\%$ ($7/10$)</strong>. Should the LLM prompt be rewritten? First run the <strong>exact same $10$ queries</strong> using clean ground-truth text (skipping ASR):
   </p>
 
   <div class="table-wrap">
@@ -544,7 +544,7 @@
         <tr>
           <th>Test Stage</th>
           <th>Pass Rate</th>
-          <th>What It Tells You</th>
+          <th>What It Reveals</th>
         </tr>
       </thead>
       <tbody>
@@ -568,7 +568,7 @@
   </div>
 
   <p>
-    Without component isolation, you might waste an entire weekend tweaking prompts when $2/3$ of your failures actually belonged to audio preprocessing or ASR normalization!
+    Without component isolation, an engineer might waste an entire weekend tweaking prompts when $2/3$ of the failures actually belonged to audio preprocessing or ASR normalization!
   </p>
 
   <h2>The Numbers That Matter</h2>
@@ -590,7 +590,7 @@
         <tr>
           <td><strong>Cohen&rsquo;s Kappa ($\kappa$)</strong></td>
           <td>$&lt; 0.40$ broken &middot; $0.60\text{--}0.80$ good &middot; $&gt; 0.80$ strong</td>
-          <td>Never trust an LLM judge in CI until you measure $\kappa \ge 0.60$ against your own labels.</td>
+          <td>Never trust an LLM judge in CI until measuring $\kappa \ge 0.60$ against human labels.</td>
         </tr>
         <tr>
           <td><strong>Judge temperature</strong></td>
@@ -615,8 +615,8 @@
   <ul>
     <li>
       <strong>Vibe checking instead of keeping a locked golden set.</strong>
-      <em>Symptom:</em> Fixing prompt bug A quietly breaks prompt case B, and you never notice until a demo.
-      <em>Fix:</em> Every bug you discover by hand gets added permanently to <code>evals/datasets/golden.jsonl</code>.
+      <em>Symptom:</em> Fixing prompt bug A quietly breaks prompt case B, going unnoticed until a live demo.
+      <em>Fix:</em> Every bug discovered by hand gets added permanently to <code>evals/datasets/golden.jsonl</code>.
     </li>
     <li>
       <strong>Grading on a vague 1&ndash;5 scale.</strong>
@@ -634,19 +634,19 @@
       <em>Fix:</em> Always report <strong>Cohen&rsquo;s $\kappa$</strong> plus bug-catching <strong>Recall</strong> alongside raw agreement.
     </li>
     <li>
-      <strong>Contaminating your eval set during fine-tuning (bridge to Level 4!).</strong>
-      <em>Symptom:</em> Your fine-tuned <code>Qwen3-4B</code> jumps to $99\%$ on evals, then flops on brand-new user roots.
+      <strong>Contaminating the eval set during fine-tuning (bridge to Level 4!).</strong>
+      <em>Symptom:</em> A fine-tuned <code>Qwen3-4B</code> jumps to $99\%$ on evals, then flops on brand-new user roots.
       <em>Fix:</em> Keep <code>evals/datasets/</code> strictly separated from <code>training/</code> and run an automated exact/fuzzy overlap check before every QLoRA/GRPO run.
     </li>
   </ul>
 
   <h2>Where It Shows Up Today</h2>
   <ul>
-    <li><strong>Your <code>arabic-srs-mcp</code> flagship project:</strong>
+    <li><strong>The <code>arabic-srs-mcp</code> project:</strong>
       <ul>
-        <li><code>evals/datasets/</code> stores your golden Arabic roots, verified Tanzil ayahs, EveryAyah audio clips, and indirect prompt-injection traps.</li>
+        <li><code>evals/datasets/</code> stores golden Arabic roots, verified Tanzil ayahs, EveryAyah audio clips, and indirect prompt-injection traps.</li>
         <li><code>evals/evaluators/</code> runs Tier-1 deterministic graders (zero-hallucination verifier from Note 3.2, Pydantic schema validity, tool-call match, ASR WER) plus a Tier-2 calibrated binary LLM judge for Indonesian/English mnemonic clarity.</li>
-        <li><code>evals/test_eval_suite.py</code> + <code>.github/workflows/eval-ci.yml</code> turns those graders into a real <code>pytest</code> CI regression gate—and gives you clean apples-to-apples tables comparing Frontier API vs. base <code>Qwen3-4B</code> vs. your QLoRA/GRPO fine-tuned model in Level 4!</li>
+        <li><code>evals/test_eval_suite.py</code> + <code>.github/workflows/eval-ci.yml</code> turns those graders into a real <code>pytest</code> CI regression gate—producing clean apples-to-apples tables comparing Frontier API vs. base <code>Qwen3-4B</code> vs. a QLoRA/GRPO fine-tuned model in Level 4.</li>
       </ul>
     </li>
     <li><strong>Production AI engineering:</strong> Modern teams treat eval suites just like unit tests—running deterministic checks on every commit in GitHub Actions and calibrated LLM judges before shipping prompt or model updates (via <code>pytest</code>, Promptfoo, Langfuse, or Braintrust).</li>
@@ -654,7 +654,7 @@
 
   <h2>Minimal Code (Runnable &amp; Verified)</h2>
   <p>
-    Pure Python standard library—the three core math helpers behind your eval harness, matching every worked-example number above.
+    Pure Python standard library—the three core math helpers behind an eval harness, matching every worked-example number above.
   </p>
 
   <pre><code>def word_error_rate(ref: str, hyp: str) -> float:
@@ -715,14 +715,14 @@ Biased     (A, B): TIE</code></pre>
   <div class="callout warn">
     <div class="callout-title">What people forget</div>
     <p style="margin: 0;">
-      <strong>Read your failures with your own eyes!</strong> A dashboard saying &ldquo;82% pass rate&rdquo; cannot tell you <em>why</em> the remaining $18\%$ failed. Spending 20 minutes reading 15 failed outputs almost always reveals one obvious pattern—like Uthmani dagger <em>alef</em> mismatch or missing Indonesian synonyms—that jumps your score more than a week of blind prompt tweaking.
+      <strong>Inspect failures directly!</strong> A dashboard saying &ldquo;82% pass rate&rdquo; cannot explain <em>why</em> the remaining $18\%$ failed. Spending 20 minutes reading 15 failed outputs almost always reveals one obvious pattern—like Uthmani dagger <em>alef</em> mismatch or missing Indonesian synonyms—that lifts accuracy more than a week of blind prompt tweaking.
     </p>
   </div>
 
   <h2>Homework (About 15 Minutes)</h2>
   <ol>
     <li>
-      <strong>Compute Cohen&rsquo;s $\kappa$ by hand:</strong> On $20$ golden cards ($14$ human <code>PASS</code>, $6$ human <code>FAIL</code>), your binary LLM judge produces $\text{TP} = 13$, $\text{TN} = 5$, $\text{FP} = 1$, and $\text{FN} = 1$. Compute observed agreement $p_o$, chance agreement $p_e$, and Cohen&rsquo;s $\kappa$. Is this judge ready to use?
+      <strong>Compute Cohen&rsquo;s $\kappa$ by hand:</strong> On $20$ golden cards ($14$ human <code>PASS</code>, $6$ human <code>FAIL</code>), a binary LLM judge produces $\text{TP} = 13$, $\text{TN} = 5$, $\text{FP} = 1$, and $\text{FN} = 1$. Compute observed agreement $p_o$, chance agreement $p_e$, and Cohen&rsquo;s $\kappa$. Is this judge ready to use?
     </li>
     <li>
       <strong>Compute WER by hand:</strong> The true reference transcript is <code>"root kitab means a book"</code> ($5$ words). The ASR outputs <code>"root katib means book"</code>. Identify each edit ($S$, $D$, $I$) and compute $\text{WER}$.
@@ -743,7 +743,7 @@ Biased     (A, B): TIE</code></pre>
           <li>$p_o = \frac{13 + 5}{20} = \frac{18}{20} = \mathbf{0.90}$</li>
           <li>Human rates: $14/20 = 0.70$ <code>PASS</code>, $6/20 = 0.30$ <code>FAIL</code>. Judge rates: $(13 + 1)/20 = 0.70$ <code>PASS</code>, $(5 + 1)/20 = 0.30$ <code>FAIL</code>.</li>
           <li>$p_e = (0.70 \times 0.70) + (0.30 \times 0.30) = 0.49 + 0.09 = \mathbf{0.58}$</li>
-          <li>$\kappa = \frac{0.90 - 0.58}{1 - 0.58} = \frac{0.32}{0.42} = \mathbf{0.7619}$ $\rightarrow$ <strong>Yes!</strong> Solid agreement ($0.60\text{--}0.80$), ready for your eval harness.</li>
+          <li>$\kappa = \frac{0.90 - 0.58}{1 - 0.58} = \frac{0.32}{0.42} = \mathbf{0.7619}$ $\rightarrow$ <strong>Yes!</strong> Solid agreement ($0.60\text{--}0.80$), ready for the eval harness.</li>
         </ul>
       </li>
       <li>
@@ -777,7 +777,7 @@ Biased     (A, B): TIE</code></pre>
           <td><strong>Tier 1 (widest):</strong> deterministic Python code graders (schema, exact match, WER). <strong>Tier 2:</strong> calibrated binary LLM-as-a-Judge for soft text quality. <strong>Tier 3:</strong> human spot-checks to discover new failure modes.</td>
         </tr>
         <tr>
-          <td>Why can raw percent agreement mislead you when calibrating an LLM judge?</td>
+          <td>Why is raw percent agreement misleading when calibrating an LLM judge?</td>
           <td>On imbalanced data (e.g., $80\%$ <code>PASS</code>), a lazy judge that blindly outputs <code>PASS</code> everywhere scores $80\%$ raw agreement while catching $0\%$ of bugs.</td>
         </tr>
         <tr>
@@ -786,10 +786,10 @@ Biased     (A, B): TIE</code></pre>
         </tr>
         <tr>
           <td>Why do binary <code>PASS/FAIL</code> rubrics beat 1&ndash;5 scales for LLM judges?</td>
-          <td>Binary checks produce much higher human-judge agreement ($\kappa$), lower variance, and actionable failure buckets you can actually fix.</td>
+          <td>Binary checks produce much higher human-judge agreement ($\kappa$), lower variance, and actionable failure buckets that are straightforward to fix.</td>
         </tr>
         <tr>
-          <td>How do you eliminate position bias in pairwise A/B LLM judging?</td>
+          <td>How is position bias eliminated in pairwise A/B LLM judging?</td>
           <td>Run each pair twice—once as <code>(A, B)</code> and once swapped as <code>(B, A)</code>—and only award a win if the same model wins in both orders (otherwise mark <code>TIE</code>).</td>
         </tr>
         <tr>
@@ -798,11 +798,11 @@ Biased     (A, B): TIE</code></pre>
         </tr>
         <tr>
           <td>Why run both Audio $\to$ ASR $\to$ LLM and Clean Text $\to$ LLM in voice agent evals?</td>
-          <td>To isolate speech-recognition errors from LLM/RAG reasoning errors so you fix the component that actually failed.</td>
+          <td>To isolate speech-recognition errors from LLM/RAG reasoning errors so repairs target the component that actually failed.</td>
         </tr>
         <tr>
-          <td>What is eval data contamination and how do you prevent it?</td>
-          <td>When golden eval examples leak into your fine-tuning dataset, inflating test scores falsely. Prevent it with strict file separation and automated overlap checks before training.</td>
+          <td>What is eval data contamination and how is it prevented?</td>
+          <td>When golden eval examples leak into a fine-tuning dataset, inflating test scores falsely. Prevent it with strict file separation and automated overlap checks before training.</td>
         </tr>
       </tbody>
     </table>

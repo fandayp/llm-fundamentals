@@ -338,20 +338,20 @@
     </div>
   </header>
   <div class="ai-disclaimer" role="note">
-    <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+    <strong>Disclaimer:</strong> These study notes are AI-generated to guide structured learning. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
   </div>
 
 
   <p>
-    An LLM is just a text predictor inside a box. It cannot query a database, read a file, or check whether a Quranic verse is spelled right. <strong>Tool calling</strong> gives the model a safe way to ask <em>your Python code</em> to run actions on its behalf.
+    An LLM is just a text predictor inside a box. It cannot query a database, read a file, or check whether a Quranic verse is spelled right. <strong>Tool calling</strong> gives the model a safe way to ask <em>host Python code</em> to run actions on its behalf.
   </p>
   <p>
-    <strong>MCP (Model Context Protocol)</strong> is the standard plug—like USB-C for AI tools—so you can build your tools once and plug them into any AI app. And <strong>deterministic guardrails</strong> are the strict code checks around the LLM that catch wrong answers, block unsafe writes, and stop hidden instructions before they ever reach your database or your user.
+    <strong>MCP (Model Context Protocol)</strong> is the standard plug—like USB-C for AI tools—so tools can be built once and plugged into any AI app. And <strong>deterministic guardrails</strong> are the strict code checks around the LLM that catch wrong answers, block unsafe writes, and stop hidden instructions before they ever reach a database or end user.
   </p>
 
   <h2>Key Terms</h2>
   <ul>
-    <li><strong>Tool calling (function calling):</strong> A trick where your app sends the LLM a menu of available functions (written as JSON schemas). Instead of answering the user directly, the LLM can output a structured request like <code>{"tool": "lookup_root", "args": {"root": "k-t-b"}}</code>. The LLM never runs code itself—<em>your app</em> runs the function and hands the answer back.</li>
+    <li><strong>Tool calling (function calling):</strong> A pattern where the host app sends the LLM a menu of available functions (written as JSON schemas). Instead of answering the user directly, the LLM can output a structured request like <code>{"tool": "lookup_root", "args": {"root": "k-t-b"}}</code>. The LLM never runs code itself—<em>the host app</em> runs the function and hands the answer back.</li>
     <li><strong>JSON Schema:</strong> A tiny blueprint describing a function&rsquo;s name, what it does, and the exact types of its arguments (for example, <code>root</code> must be a string).</li>
     <li><strong>MCP (Model Context Protocol):</strong> An open protocol that standardizes how an AI app (the <em>Client / Host</em>) talks to an external tool provider (the <em>MCP Server</em>) over <code>stdio</code> (local pipes) or <code>streamable-http</code> (web).</li>
     <li><strong>MCP Tool vs. Resource vs. Prompt:</strong> A <strong>Tool</strong> is an action the model can call (like <code>lookup_root</code> or <code>log_review</code>). A <strong>Resource</strong> is read-only data fetched by a URI (like <code>arabic://root/k-t-b</code>). A <strong>Prompt</strong> is a reusable instruction template stored on the server.</li>
@@ -364,7 +364,7 @@
 
   <h2>The Big Picture: No Magic, Just a Loop + a Shield</h2>
   <p>
-    People often picture an &ldquo;AI agent&rdquo; as a brain directly clicking buttons on a computer. In reality, an agent is just a simple <code>while</code> loop in your Python code passing JSON messages back and forth between the LLM and your tools.
+    People often picture an &ldquo;AI agent&rdquo; as a brain directly clicking buttons on a computer. In reality, an agent is just a simple <code>while</code> loop in Python passing JSON messages back and forth between the LLM and registered tools.
   </p>
 
   <figure>
@@ -383,7 +383,7 @@
 
       <!-- Host / Agent Loop -->
       <rect x="172" y="76" width="176" height="112" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2" />
-      <text x="260" y="102" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">Your App (MCP Client)</text>
+      <text x="260" y="102" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">Host App (MCP Client)</text>
       <text x="260" y="122" text-anchor="middle" font-size="11" fill="#374151">1. Sends prompt + schemas</text>
       <text x="260" y="140" text-anchor="middle" font-size="11" fill="#374151">2. Routes tool call to server</text>
       <text x="260" y="158" text-anchor="middle" font-size="11" fill="#374151">3. Runs verifier &amp; HITL gate</text>
@@ -419,13 +419,13 @@
       <path d="M 420 218 L 348 172" stroke="#16a34a" stroke-width="1.7" fill="none" marker-end="url(#arr)" />
       <text x="356" y="216" font-size="10.5" fill="#15803d">verified data</text>
     </svg>
-    <figcaption>The LLM never runs tools directly. Your app (the MCP Client) sits in the middle: it sends tool schemas to the LLM, executes requested calls on the MCP Server, and feeds verified results back.</figcaption>
+    <figcaption>The LLM never runs tools directly. The host app (the MCP Client) sits in the middle: it sends tool schemas to the LLM, executes requested calls on the MCP Server, and feeds verified results back.</figcaption>
   </figure>
 
   <div class="callout">
     <div class="callout-title">Explain it to a friend</div>
     <p style="margin: 0;">
-      &ldquo;Think of the LLM as a smart chef locked inside a glass kitchen. It cannot walk to the pantry or touch the cash register. Instead, you give it a printed menu of requests it can hold up to the window—like <em>&lsquo;Check pantry for k-t-b.&rsquo;</em> Your Python assistant walks to the pantry, checks the exact label on the jar, and hands it back through the slot. If the chef tries to change a customer&rsquo;s bill, a manager has to sign off first.&rdquo;
+      &ldquo;Think of the LLM as a smart chef locked inside a glass kitchen. It cannot walk to the pantry or touch the cash register. Instead, it receives a printed menu of requests it can hold up to the window—like <em>&lsquo;Check pantry for k-t-b.&rsquo;</em> A Python assistant walks to the pantry, checks the exact label on the jar, and hands it back through the slot. If the chef tries to change a customer&rsquo;s bill, a manager has to sign off first.&rdquo;
     </p>
   </div>
 
@@ -433,7 +433,7 @@
 
   <h3>Part 1: Tool Calling &amp; the Hidden Token Tax</h3>
   <p>
-    Every time you call an LLM API with tools enabled, the tool schemas are silently pasted into the prompt as input tokens. On a multi-step agent loop (call tool 1 $\to$ call tool 2 $\to$ write final answer), the entire prompt—including every tool schema—gets re-sent on every single hop!
+    Every time an LLM API is called with tools enabled, the tool schemas are silently pasted into the prompt as input tokens. On a multi-step agent loop (call tool 1 $\to$ call tool 2 $\to$ write final answer), the entire prompt—including every tool schema—gets re-sent on every single hop!
   </p>
 
   <div class="math-box">
@@ -448,12 +448,12 @@
     <li><strong>$N_{\text{tools}} \cdot S_{\text{schema}}$:</strong> Number of tools times the average token length of one JSON schema (usually $120\text{--}250$ tokens per tool).</li>
     <li><strong>$H$:</strong> Number of tool-calling hops before the model writes its final answer, so the agent makes $H + 1$ total LLM calls.</li>
     <li><strong>$T_{\text{hop}}$:</strong> Tokens added to the chat history on each hop (the tool call JSON plus the tool&rsquo;s returned text).</li>
-    <li><strong>The key takeaway:</strong> Dumping $25$ generic database tools into an MCP server hurts you <em>twice</em>—it bloats $N_{\text{tools}}$ AND forces extra hops ($H = 3$ instead of $H = 1$) while the model explores tables!</li>
+    <li><strong>The key takeaway:</strong> Dumping $25$ generic database tools into an MCP server penalizes efficiency <em>twice</em>—it bloats $N_{\text{tools}}$ AND forces extra hops ($H = 3$ instead of $H = 1$) while the model explores tables!</li>
   </ul>
 
   <h3>Part 2: Direct API vs. Generic MCP vs. Task-Shaped MCP</h3>
   <p>
-    MCP does not magically make an LLM smarter—it is a <strong>decoupling protocol</strong>. You should know when to use plain FastAPI function calling versus an MCP server, and how to design MCP tools well:
+    MCP does not magically make an LLM smarter—it is a <strong>decoupling protocol</strong>. Practical agent engineering comes down to choosing between plain FastAPI function calling and an MCP server, and shaping MCP tools cleanly:
   </p>
 
   <div class="table-wrap">
@@ -471,7 +471,7 @@
           <td><strong>Direct FastAPI + Function Calling</strong></td>
           <td>App imports/calls its own REST endpoints directly; schemas live inside the app code.</td>
           <td>Lowest latency, zero protocol framing overhead, full control over tight 1-to-1 flows.</td>
-          <td>Every new client (Claude Desktop, VS Code, web app) has to re-integrate your API from scratch.</td>
+          <td>Every new client (Claude Desktop, VS Code, web app) has to re-integrate the API from scratch.</td>
         </tr>
         <tr>
           <td><strong>Generic MCP Server</strong><br><em>(e.g., raw CRUD / SQL)</em></td>
@@ -531,7 +531,7 @@
 
   <p>
     <strong>Deterministic Arabic Verification (how <code>verify_ayah</code> works):</strong>
-    Because Arabic text can be written with or without vowel marks (<em>tashkeel</em>) and different <em>alef</em> shapes (<code>أ</code>, <code>إ</code>, <code>آ</code>, <code>ٱ</code>), raw string equality fails on harmless formatting differences. So we normalize <em>both</em> the candidate text and the verified Tanzil SQLite ground truth in three fixed steps:
+    Because Arabic text can be written with or without vowel marks (<em>tashkeel</em>) and different <em>alef</em> shapes (<code>أ</code>, <code>إ</code>, <code>آ</code>, <code>ٱ</code>), raw string equality fails on harmless formatting differences. Both the candidate text and the verified Tanzil SQLite ground truth are normalized in three fixed steps:
   </p>
   <ol>
     <li><strong>Strip diacritics &amp; elongation:</strong> Remove Unicode vowel marks (<code>\u064B</code>&ndash;<code>\u065F</code>, <code>\u0670</code>) and <em>tatweel</em> (<code>\u0640</code>).</li>
@@ -673,11 +673,11 @@
   <h2>Where It Shows Up Today</h2>
   <ul>
     <li><strong>Enterprise AI agents:</strong> Custom MCP servers sitting in front of business databases (such as Microsoft Dataverse in Dynamics/DMS platforms) use task-shaped tools, strict schemas, and read/write separation so agents can summarize records reliably without corrupting customer data.</li>
-    <li><strong>Your <code>arabic-srs-mcp</code> flagship project:</strong>
+    <li><strong>The <code>arabic-srs-mcp</code> project:</strong>
       <ul>
         <li><code>apps/mcp_server/</code> implements <code>lookup_root</code>, <code>verify_ayah</code>, <code>search_grammar_notes</code> (from Note 3.1), <code>get_due_reviews</code>, and HITL-gated <code>log_review</code> using <strong>MCP Python SDK v2</strong>.</li>
         <li><code>core/guardrails/</code> enforces the zero-hallucination Arabic normalizer &amp; verifier and runs OWASP indirect prompt-injection tests in <code>pytest</code>.</li>
-        <li>You will also benchmark <strong>Direct FastAPI vs. Generic MCP vs. Task-Shaped MCP</strong> on accuracy, p95 latency, and AR/ID/EN token cost—turning Worked Example A into real measured numbers!</li>
+        <li>Benchmarks <strong>Direct FastAPI vs. Generic MCP vs. Task-Shaped MCP</strong> on accuracy, p95 latency, and AR/ID/EN token cost—turning Worked Example A into real measured numbers.</li>
       </ul>
     </li>
   </ul>
@@ -770,7 +770,7 @@ Hallucinated: {'verified': False, 'mismatches': [(3, 'المسلمين', 'الع
   <div class="callout danger">
     <div class="callout-title">What people forget</div>
     <p style="margin: 0;">
-      <strong>Never trust the LLM to check its own facts!</strong> Even if you ask the LLM to call <code>lookup_root</code>, it can still misquote the result when writing its final prose. In high-stakes domains (Quranic text, medical dosages, financial totals), run your deterministic verifier on the <em>final response</em>—or render the verified SQLite text straight from structured JSON rather than letting the LLM re-type it from scratch.
+      <strong>Never trust the LLM to check its own facts!</strong> Even after calling <code>lookup_root</code>, an LLM can still misquote the result when writing its final prose. In high-stakes domains (Quranic text, medical dosages, financial totals), run a deterministic verifier on the <em>final response</em>—or render the verified SQLite text straight from structured JSON rather than letting the LLM re-type it from scratch.
     </p>
   </div>
 
@@ -824,7 +824,7 @@ Hallucinated: {'verified': False, 'mismatches': [(3, 'المسلمين', 'الع
       <tbody>
         <tr>
           <td>Does an LLM execute tool code itself during tool calling?</td>
-          <td>No. The LLM only outputs a structured JSON request (tool name + arguments). Your host application executes the Python code and feeds the result back to the LLM.</td>
+          <td>No. The LLM only outputs a structured JSON request (tool name + arguments). The host application executes the Python code and feeds the result back to the LLM.</td>
         </tr>
         <tr>
           <td>What is the difference between an MCP Tool, Resource, and Prompt?</td>
@@ -835,7 +835,7 @@ Hallucinated: {'verified': False, 'mismatches': [(3, 'المسلمين', 'الع
           <td>Fewer tool schemas mean far fewer input tokens per call, fewer multi-hop round-trips, higher argument accuracy, and a much smaller security blast radius.</td>
         </tr>
         <tr>
-          <td>Why should you never use <code>print()</code> inside a <code>stdio</code> MCP server?</td>
+          <td>Why must <code>print()</code> never be used inside a <code>stdio</code> MCP server?</td>
           <td><code>stdout</code> carries the JSON-RPC wire protocol; any plain <code>print()</code> corrupts the JSON stream and crashes the client. Log to <code>stderr</code> instead.</td>
         </tr>
         <tr>

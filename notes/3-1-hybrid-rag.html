@@ -338,12 +338,12 @@
     </div>
   </header>
   <div class="ai-disclaimer" role="note">
-    <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+    <strong>Disclaimer:</strong> These study notes are AI-generated to guide structured learning. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
   </div>
 
 
   <p>
-    An LLM only knows what it saw during training. It does not know your private notes, your database, or exact grammar cards you wrote yesterday. <strong>RAG</strong> (Retrieval-Augmented Generation) fixes that: before the LLM answers, a search step finds the most relevant notes and pastes them into the prompt.
+    An LLM only knows what it saw during training. It does not know private study notes, an internal database, or grammar cards written yesterday. <strong>RAG</strong> (Retrieval-Augmented Generation) fixes that: before the LLM answers, a search step finds the most relevant notes and pastes them into the prompt.
   </p>
   <p>
     There are two main ways to search text. <strong>BM25</strong> looks for exact matching words. <strong>Cosine similarity</strong> turns sentences into vectors (lists of numbers) and looks for similar meaning, even when the words are different. Each search method has a blind spot. <strong>Hybrid RAG</strong> runs <em>both</em> searches side by side and merges their two ranked lists using <strong>Reciprocal Rank Fusion (RRF)</strong>, a simple formula that needs zero tuning.
@@ -351,8 +351,8 @@
 
   <h2>Key Terms</h2>
   <ul>
-    <li><strong>Corpus:</strong> The full collection of documents (or short text chunks) you want to search. Its total count is $N$.</li>
-    <li><strong>Lexical (sparse) search:</strong> Searching by exact words or character strings. If you type <code>k-t-b</code>, it looks literally for the text <code>k-t-b</code>.</li>
+    <li><strong>Corpus:</strong> The full collection of documents (or short text chunks) to be searched. Its total count is $N$.</li>
+    <li><strong>Lexical (sparse) search:</strong> Searching by exact words or character strings. Typing <code>k-t-b</code> looks literally for the text <code>k-t-b</code>.</li>
     <li><strong>Semantic (dense) search:</strong> Turning each document and query into a learned embedding vector (from Note 1.4) so texts with similar meaning land close together, even in different languages.</li>
     <li><strong>Term Frequency ($\text{tf}$):</strong> How many times a query word appears inside one specific document.</li>
     <li><strong>Document Frequency ($\text{df}$):</strong> How many documents in the whole corpus contain that word at least once.</li>
@@ -365,7 +365,7 @@
 
   <h2>The Big Picture: Why One Search Is Not Enough</h2>
   <p>
-    Suppose you are building an Arabic study assistant and your notes mix Arabic roots, English grammar terms, and Indonesian explanations. Now a user asks: <code>k-t-b tempat menulis</code> (looking for the root <code>k-t-b</code> and the Indonesian phrase for &ldquo;place of writing&rdquo;).
+    Consider an Arabic study assistant whose notes mix Arabic roots, English grammar terms, and Indonesian explanations. Now a user asks: <code>k-t-b tempat menulis</code> (looking for the root <code>k-t-b</code> and the Indonesian phrase for &ldquo;place of writing&rdquo;).
   </p>
   <ul>
     <li><strong>BM25 alone</strong> is awesome at exact codes, names, and roots like <code>k-t-b</code> or <code>surah 2:255</code>. It never guesses or blurs rare IDs. <em>Blind spot:</em> if a note says &ldquo;office desk&rdquo; instead of &ldquo;tempat menulis&rdquo;, BM25 scores those words as $0$.</li>
@@ -432,7 +432,7 @@
   <div class="callout">
     <div class="callout-title">Explain it to a friend</div>
     <p style="margin: 0;">
-      &ldquo;Imagine asking two librarians to find the best page for your question. Librarian A only checks exact spelling in the index. Librarian B reads for meaning and understands synonyms and translations. Their score numbers aren&rsquo;t even on the same scale, so instead of adding their scores, you only look at their top-10 rankings and pick the pages both librarians put near the top.&rdquo;
+      &ldquo;Imagine asking two librarians to find the best page for a question. Librarian A only checks exact spelling in the index. Librarian B reads for meaning and understands synonyms and translations. Their score numbers aren&rsquo;t even on the same scale, so instead of adding their scores, rank fusion only inspects their top-10 rankings and picks the pages both librarians put near the top.&rdquo;
     </p>
   </div>
 
@@ -512,7 +512,7 @@
 
   <h3>Part 2: Dense Search &amp; Cosine Similarity</h3>
   <p>
-    <strong>In words:</strong> An embedding model reads each document and converts it into a list of numbers (a vector, like $384$ or $1{,}536$ numbers long) that captures its meaning. To compare a query vector $\mathbf{q}$ against a document vector $\mathbf{d}$, we take their dot product and divide by both lengths so we only compare the <em>angle</em> (direction), not how big the numbers are.
+    <strong>In words:</strong> An embedding model reads each document and converts it into a list of numbers (a vector, like $384$ or $1{,}536$ numbers long) that captures its meaning. Comparing a query vector $\mathbf{q}$ against a document vector $\mathbf{d}$ takes their dot product and divides by both lengths so only the <em>angle</em> (direction) is compared, not how big the numbers are.
   </p>
 
   <div class="math-box">
@@ -523,12 +523,12 @@
   <ul>
     <li><strong>Dot product ($\mathbf{q} \cdot \mathbf{d} = \sum_i q_i d_i$):</strong> Multiply matching slots and add them up. If both vectors have big positive numbers in the same meaning slots, the sum is big.</li>
     <li><strong>Dividing by lengths ($\|\mathbf{q}\|_2 \|\mathbf{d}\|_2$):</strong> Rescales both arrows to length $1$ first ($\hat{\mathbf{q}}$ and $\hat{\mathbf{d}}$). That keeps the final similarity cleanly between $-1$ and $+1$.</li>
-    <li><strong>Fast matrix trick:</strong> If you normalize every document row once up front into matrix $\hat{\mathbf{D}}$ of shape $(N, d)$, scoring all $N$ documents at once is a single matrix-vector multiply: $\hat{\mathbf{D}} \hat{\mathbf{q}}$.</li>
+    <li><strong>Fast matrix trick:</strong> Normalizing every document row once up front into matrix $\hat{\mathbf{D}}$ of shape $(N, d)$ turns scoring all $N$ documents at once into a single matrix-vector multiply: $\hat{\mathbf{D}} \hat{\mathbf{q}}$.</li>
   </ul>
 
   <h3>Part 3: Reciprocal Rank Fusion (RRF)</h3>
   <p>
-    <strong>Why you cannot just add the two scores:</strong> BM25 scores might run from $0$ to $18.4$, while cosine scores always live between $-1$ and $+1$. If you simply write <code>bm25 + cosine</code>, BM25&rsquo;s bigger numbers completely bully cosine similarity.
+    <strong>Why raw scores cannot just be added:</strong> BM25 scores might run from $0$ to $18.4$, while cosine scores always live between $-1$ and $+1$. Simply computing <code>bm25 + cosine</code> lets BM25&rsquo;s bigger numbers completely bully cosine similarity.
   </p>
   <p>
     <strong>How RRF fixes it:</strong> Throw away the raw score numbers! Sort each search engine&rsquo;s results from best to worst to get 1-based ranks ($1, 2, 3, \dots$). Then give every document points from each list using one tiny formula:
@@ -546,7 +546,7 @@
 
   <h2>Worked Example by Hand (4 Arabic/Indonesian Notes)</h2>
   <p>
-    Let&rsquo;s trace every single number on a tiny 4-note corpus ($N = 4$) for the query:
+    Trace every single number on a tiny 4-note corpus ($N = 4$) for the query:
     <code>Q = ["k-t-b", "tempat", "menulis"]</code>
     (a student looking for the Arabic root <code>k-t-b</code> combined with the Indonesian meaning &ldquo;place of writing&rdquo;).
   </p>
@@ -619,7 +619,7 @@
   </p>
 
   <p>
-    <strong>Step 3 — Dense Cosine Similarity:</strong> Suppose a tiny 3-number embedding space measures <code>[writing/k-t-b, place/pattern, reading/q-r-a]</code>. Our query vector is $\mathbf{q} = [0.6,\; 0.8,\; 0.0]$ (length $\|\mathbf{q}\|_2 = \sqrt{0.36 + 0.64} = 1.0$).
+    <strong>Step 3 — Dense Cosine Similarity:</strong> Suppose a tiny 3-number embedding space measures <code>[writing/k-t-b, place/pattern, reading/q-r-a]</code>. The query vector is $\mathbf{q} = [0.6,\; 0.8,\; 0.0]$ (length $\|\mathbf{q}\|_2 = \sqrt{0.36 + 0.64} = 1.0$).
   </p>
   <div class="math-box">
     $$\begin{aligned}
@@ -762,13 +762,13 @@
   <h2>Where It Shows Up Today</h2>
   <ul>
     <li><strong>Production search platforms:</strong> Azure AI Search, Elasticsearch, OpenSearch, Qdrant, and Weaviate all ship built-in <strong>BM25 + Dense Vector + RRF</strong> as their recommended default hybrid mode.</li>
-    <li><strong>Your <code>arabic-srs-mcp</code> flagship project:</strong> Powers <code>search_grammar_notes(query)</code> so students can search by exact 3-letter Arabic roots (<code>k-t-b</code>, <code>s-j-d</code>) <em>and</em> Indonesian/English descriptions (&ldquo;pola tempat&rdquo;, &ldquo;place of writing&rdquo;) in one query.</li>
-    <li><strong>Drill 8 (Spaced Repetition):</strong> You will implement BM25, L2-normalized cosine similarity, and RRF from scratch in Python/NumPy—the exact functions in the minimal code below.</li>
+    <li><strong>The <code>arabic-srs-mcp</code> project:</strong> Powers <code>search_grammar_notes(query)</code> so students can search by exact 3-letter Arabic roots (<code>k-t-b</code>, <code>s-j-d</code>) <em>and</em> Indonesian/English descriptions (&ldquo;pola tempat&rdquo;, &ldquo;place of writing&rdquo;) in one query.</li>
+    <li><strong>Drill 8 (Spaced Repetition):</strong> Implements BM25, L2-normalized cosine similarity, and RRF from scratch in Python/NumPy—the exact functions in the minimal code below.</li>
   </ul>
 
-  <h2>Minimal Code (Verified on Our 4-Doc Example)</h2>
+  <h2>Minimal Code (Verified on the 4-Doc Example)</h2>
   <p>
-    Pure Python + NumPy, zero external search libraries. Every number printed below matches our hand calculations to 3+ decimal places.
+    Pure Python + NumPy, zero external search libraries. Every number printed below matches the hand calculations above to 3+ decimal places.
   </p>
 
   <pre><code>import math
@@ -851,7 +851,7 @@ RRF hybrid:    [('D2', 0.03252), ('D1', 0.03227), ('D3', 0.032), ('D4', 0.03125)
   <div class="callout warn">
     <div class="callout-title">What people forget</div>
     <p style="margin: 0;">
-      In production, you do <em>not</em> have to pass every document in the database into <code>rrf_fuse</code>. Each retriever returns only its top $M$ hits (for example, top $20$). If a document appears in BM25&rsquo;s top $20$ but not in Cosine&rsquo;s top $20$, RRF simply adds $0$ from Cosine—it still works cleanly with partial lists!
+      In production, there is <em>no</em> need to pass every document in the database into <code>rrf_fuse</code>. Each retriever returns only its top $M$ hits (for example, top $20$). If a document appears in BM25&rsquo;s top $20$ but not in Cosine&rsquo;s top $20$, RRF simply adds $0$ from Cosine—it still works cleanly with partial lists!
     </p>
   </div>
 
@@ -925,7 +925,7 @@ RRF hybrid:    [('D2', 0.03252), ('D1', 0.03227), ('D3', 0.032), ('D4', 0.03125)
           <td>Cosine divides the dot product by $\|\mathbf{q}\|_2 \|\mathbf{d}\|_2$, comparing only vector direction in $[-1, 1]$ so longer vectors don&rsquo;t unfairly win.</td>
         </tr>
         <tr>
-          <td>Why can&rsquo;t you simply add raw BM25 and cosine scores?</td>
+          <td>Why cannot raw BM25 and cosine scores simply be added together?</td>
           <td>Their scales don&rsquo;t match: BM25 is unbounded ($0$ to $20+$) while cosine is bounded in $[-1, 1]$, so BM25 would dominate the sum.</td>
         </tr>
         <tr>
@@ -933,7 +933,7 @@ RRF hybrid:    [('D2', 0.03252), ('D1', 0.03227), ('D3', 0.032), ('D4', 0.03125)
           <td>$\text{RRF}(D) = \sum_{r} \frac{1}{k + \text{rank}_r(D)}$ with 1-based ranks and default $k = 60$.</td>
         </tr>
         <tr>
-          <td>What changes if you shrink RRF&rsquo;s $k$ from $60$ down to $1$?</td>
+          <td>What changes when RRF&rsquo;s $k$ shrinks from $60$ down to $1$?</td>
           <td>A single #1 ranking gets a huge jump over #2, letting one noisy retriever dominate instead of rewarding consensus across lists.</td>
         </tr>
       </tbody>
