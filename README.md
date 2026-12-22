@@ -705,6 +705,7 @@ class TopKMoE(nn.Module):
 | 3.1 | [Hybrid RAG: BM25, Cosine Similarity & RRF](notes/3-1-hybrid-rag.html) | — |
 | 3.2 | [Tool Calling, MCP (SDK v2) & Zero-Hallucination Guardrails](notes/3-2-tool-calling-mcp-guardrails.html) | — |
 | 3.3 | [Evals & LLM-as-a-Judge](notes/3-3-evals-and-llm-as-a-judge.html) | — |
+| 3.4 | [Scaling & Reranking RAG: HNSW & Cross-Encoders](notes/3-4-hnsw-and-reranking.html) | — |
 
 ---
 

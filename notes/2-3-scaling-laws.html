@@ -281,8 +281,9 @@
 <ul>
   <li><strong>Model size ($N$), data ($D$), and compute ($C$).</strong> $N$ is the total count of learned knobs (including embedding tables), $D$ is the total number of training tokens processed (repeats included), and $C$ is the training budget in floating-point operations (FLOPs), approximated by $C \approx 6ND$.</li>
   <li><strong>Power law.</strong> A rule of the form $y = a \cdot x^{-k}$: every tenfold increase in $x$ shrinks $y$ by the same factor. On axes with logarithmic scales it is a straight line, which is how scaling laws are fitted.</li>
+  <li><strong>Scaling law.</strong> An empirical power-law formula predicting a model's final loss from its size $N$, training tokens $D$, and compute budget $C$, allowing small cheap runs to forecast large expensive ones.</li>
   <li><strong>Irreducible loss ($E$).</strong> The floor that no model of any size gets below: the randomness left in the text itself, its entropy. Cross-entropy (1.3) can approach the entropy but never beat it.</li>
-  <li><strong>Compute-optimal (Chinchilla-optimal).</strong> The split of a fixed training compute budget $C$ into $N$ and $D$ that gives the lowest possible loss.</li>
+  <li><strong>Compute-optimal (Chinchilla-optimal).</strong> The split of a fixed training compute budget $C$ into $N$ and $D$ that gives the lowest possible loss—empirically about <strong>20 tokens per knob</strong> ($D \approx 20N$).</li>
   <li><strong>Iso-FLOP curve.</strong> A curve tracing final loss across different model sizes $N$ while holding total compute $C$ fixed (smaller models train on more tokens, larger models on fewer).</li>
   <li><strong>Overtraining.</strong> Training on far more tokens than compute-optimal. It costs more training compute to reach a given loss, but yields a smaller model that is much cheaper to serve at inference time.</li>
 </ul>

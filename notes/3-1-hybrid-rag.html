@@ -333,7 +333,6 @@
     <h1>3.1 Hybrid RAG: BM25, Cosine Similarity &amp; RRF</h1>
     <div class="meta">
       <strong>Builds on:</strong> 1.4 Tokens and embeddings &nbsp;&middot;&nbsp;
-      <strong>Pairs with:</strong> Drill 8 &nbsp;&middot;&nbsp;
       <strong>Next:</strong> 3.2 Tool Calling, MCP (SDK v2) &amp; Zero-Hallucination Guardrails
     </div>
   </header>
@@ -351,25 +350,29 @@
 
   <h2>Key Terms</h2>
   <ul>
+    <li><strong>RAG (Retrieval-Augmented Generation):</strong> A pattern that searches an external knowledge base before the LLM answers, pasting the most relevant passages into the prompt so responses stay grounded in private or up-to-date facts.</li>
     <li><strong>Corpus:</strong> The full collection of documents (or short text chunks) to be searched. Its total count is $N$.</li>
-    <li><strong>Lexical (sparse) search:</strong> Searching by exact words or character strings. Typing <code>k-t-b</code> looks literally for the text <code>k-t-b</code>.</li>
+    <li><strong>Lexical (sparse) search:</strong> Searching by exact words or character strings. Typing <code>err-503</code> looks literally for the text <code>err-503</code>.</li>
     <li><strong>Semantic (dense) search:</strong> Turning each document and query into a learned embedding vector (from Note 1.4) so texts with similar meaning land close together, even in different languages.</li>
     <li><strong>Term Frequency ($\text{tf}$):</strong> How many times a query word appears inside one specific document.</li>
     <li><strong>Document Frequency ($\text{df}$):</strong> How many documents in the whole corpus contain that word at least once.</li>
-    <li><strong>IDF (Inverse Document Frequency):</strong> A rarity weight. Common words like &ldquo;the&rdquo; or &ldquo;dan&rdquo; get a low weight; rare words like <code>k-t-b</code> or <code>maktab</code> get a high weight.</li>
+    <li><strong>IDF (Inverse Document Frequency):</strong> A rarity weight. Common words like &ldquo;the&rdquo; or &ldquo;and&rdquo; get a low weight; rare terms like <code>err-503</code> or <code>backoff</code> get a high weight.</li>
     <li><strong>TF saturation:</strong> The rule that seeing a word twice helps more than seeing it once, but seeing it 50 times is <em>not</em> 50 times better. The bonus flattens out.</li>
+    <li><strong>Document length ($|D|$) &amp; average document length ($\text{avgdl}$):</strong> $|D|$ is the word count of one document (e.g., an 8-word note has $|D| = 8$). $\text{avgdl}$ is the average word count across the whole corpus—add up every document&rsquo;s length and divide by $N$: $\text{avgdl} = \frac{1}{N}\sum_{i=1}^{N} |D_i|$. Dividing $|D| / \text{avgdl}$ tells BM25 whether a document is longer than typical ($&gt; 1$) or shorter than typical ($&lt; 1$).</li>
+    <li><strong>BM25 (Best Matching 25):</strong> The standard lexical ranking formula that combines $\text{tf}$, length normalization against $\text{avgdl}$, <em>TF saturation</em> ($k_1$), and <em>IDF</em> rarity weighting to score exact-word matches.</li>
     <li><strong>L2 norm ($\|\mathbf{v}\|_2$):</strong> The straight-line length of a vector, computed as $\sqrt{v_1^2 + v_2^2 + \dots + v_d^2}$. Dividing a vector by its length turns it into a unit vector of length $1$.</li>
     <li><strong>Cosine similarity:</strong> The dot product of two unit vectors. It measures whether two vectors point in the same direction ($+1$ = identical direction, $0$ = unrelated, $-1$ = opposite).</li>
     <li><strong>Reciprocal Rank Fusion (RRF):</strong> A way to merge two or more ranked lists using only each document&rsquo;s <em>rank position</em> ($1, 2, 3, \dots$), completely ignoring the raw score scales.</li>
+    <li><strong>Hybrid RAG:</strong> Running <em>both</em> lexical search (<strong>BM25</strong>) and dense semantic search (<strong>Cosine similarity</strong>) side by side, then merging their two ranked lists with <strong>RRF</strong> so exact IDs and paraphrased meaning both score well.</li>
   </ul>
 
   <h2>The Big Picture: Why One Search Is Not Enough</h2>
   <p>
-    Consider an Arabic study assistant whose notes mix Arabic roots, English grammar terms, and Indonesian explanations. Now a user asks: <code>k-t-b tempat menulis</code> (looking for the root <code>k-t-b</code> and the Indonesian phrase for &ldquo;place of writing&rdquo;).
+    Consider a technical docs assistant whose runbooks mix error codes, configuration keys, and plain-English descriptions. A user asks: <code>err-503 retry backoff</code> (looking for the exact code <code>err-503</code> and how retries pause when the server is unavailable).
   </p>
   <ul>
-    <li><strong>BM25 alone</strong> is awesome at exact codes, names, and roots like <code>k-t-b</code> or <code>surah 2:255</code>. It never guesses or blurs rare IDs. <em>Blind spot:</em> if a note says &ldquo;office desk&rdquo; instead of &ldquo;tempat menulis&rdquo;, BM25 scores those words as $0$.</li>
-    <li><strong>Dense vector search alone</strong> is awesome at meaning and translation. A good multilingual embedding knows &ldquo;tempat menulis&rdquo;, &ldquo;place of writing&rdquo;, and &ldquo;maktab&rdquo; mean almost the same thing. <em>Blind spot:</em> exact rare symbols, spelling codes, or unfamiliar roots can get smeared together by the embedding model.</li>
+    <li><strong>BM25 alone</strong> is awesome at exact codes, IDs, and symbols like <code>err-503</code> or <code>timeout_ms</code>. It never guesses or blurs rare identifiers. <em>Blind spot:</em> if a runbook says &ldquo;exponential pause when server temporarily unavailable&rdquo; instead of &ldquo;retry backoff&rdquo;, BM25 scores those words as $0$.</li>
+    <li><strong>Dense vector search alone</strong> is awesome at meaning and paraphrase. A good embedding model knows &ldquo;retry backoff&rdquo;, &ldquo;exponential pause&rdquo;, and &ldquo;wait between attempts&rdquo; mean almost the same thing. <em>Blind spot:</em> exact rare symbols, error codes, or part numbers can get smeared together by the embedding model.</li>
     <li><strong>Hybrid RAG</strong> runs both search engines in parallel and lets <strong>RRF</strong> act as the referee. A note that shows up near the top of <em>both</em> lists floats straight to #1.</li>
   </ul>
 
@@ -384,8 +387,8 @@
       <!-- Query Box -->
       <rect x="16" y="98" width="136" height="72" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2" />
       <text x="84" y="126" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">User Query</text>
-      <text x="84" y="146" text-anchor="middle" font-size="11.5" fill="#4b5563">"k-t-b tempat</text>
-      <text x="84" y="160" text-anchor="middle" font-size="11.5" fill="#4b5563">menulis"</text>
+      <text x="84" y="146" text-anchor="middle" font-size="11.5" fill="#4b5563">"err-503 retry</text>
+      <text x="84" y="160" text-anchor="middle" font-size="11.5" fill="#4b5563">backoff"</text>
 
       <!-- Arrows from Query to Lanes -->
       <path d="M 152 120 L 204 68" stroke="#4b5563" stroke-width="1.8" fill="none" marker-end="url(#arrow)" />
@@ -455,7 +458,7 @@
     <li><strong>$\text{IDF}(t)$ (rarity score):</strong> $N$ is the total number of documents and $\text{df}(t)$ is how many documents contain word $t$. When a word is rare ($\text{df}$ is small), the fraction inside $\ln$ is big, so $\text{IDF}$ is big. The leading $1 +$ guarantees $\text{IDF}$ is never negative, even on a tiny corpus where a word appears in more than half the notes.</li>
     <li><strong>$\text{tf}(t, D)$ (term count):</strong> How many times word $t$ appears inside document $D$. If $\text{tf} = 0$, this word adds $0$ to the score.</li>
     <li><strong>$k_1$ (saturation knob, usually $1.5$):</strong> Controls how fast repeats stop helping. Look at the fraction when $|D| = \text{avgdl}$: it simplifies to $\frac{\text{tf} \cdot (k_1 + 1)}{\text{tf} + k_1}$. When $\text{tf} = 1$, this equals $1.0$. Even if someone spams the word $1{,}000$ times, the fraction can <em>never</em> pass $k_1 + 1 = 2.5$.</li>
-    <li><strong>$b$ (length knob, usually $0.75$):</strong> Compares document length $|D|$ against the average document length $\text{avgdl}$. If a document is longer than average ($|D| / \text{avgdl} > 1$), the denominator gets larger, gently trimming its score. Setting $b = 0$ turns length normalization off completely.</li>
+    <li><strong>$b$ (length knob, usually $0.75$):</strong> Compares one document&rsquo;s word count ($|D|$) against the corpus&rsquo;s average document word count ($\text{avgdl}$, computed as total words across all $N$ documents divided by $N$). If a document is longer than average ($|D| / \text{avgdl} &gt; 1$), the denominator gets larger, gently trimming its score so verbose notes don&rsquo;t win just by having more words. Setting $b = 0$ turns length normalization off completely.</li>
   </ul>
 
   <figure>
@@ -544,11 +547,11 @@
     <li>With $k = 60$ (the classic value from Cormack et al., 2009), rank #1 gets $\frac{1}{61} = 0.01639$, rank #2 gets $\frac{1}{62} = 0.01613$, and rank #3 gets $\frac{1}{63} = 0.01587$. Being high in <em>both</em> lists cleanly beats being #1 in one list and buried in the other.</li>
   </ul>
 
-  <h2>Worked Example by Hand (4 Arabic/Indonesian Notes)</h2>
+  <h2>Worked Example by Hand (4 Engineering Runbook Notes)</h2>
   <p>
     Trace every single number on a tiny 4-note corpus ($N = 4$) for the query:
-    <code>Q = ["k-t-b", "tempat", "menulis"]</code>
-    (a student looking for the Arabic root <code>k-t-b</code> combined with the Indonesian meaning &ldquo;place of writing&rdquo;).
+    <code>Q = ["err-503", "retry", "backoff"]</code>
+    (an engineer looking for error code <code>err-503</code> together with retry backoff guidance).
   </p>
 
   <div class="table-wrap">
@@ -564,27 +567,27 @@
       <tbody>
         <tr>
           <td><strong>D1</strong></td>
-          <td><code>catatan tempat belajar dan tempat menulis bahasa arab</code></td>
+          <td><code>guide retry jobs and retry backoff delay safely</code></td>
           <td>$8$</td>
-          <td>Keyword trap: says &ldquo;tempat&rdquo; twice + &ldquo;menulis&rdquo;, but zero mention of root <code>k-t-b</code>.</td>
+          <td>Keyword trap: says &ldquo;retry&rdquo; twice + &ldquo;backoff&rdquo;, but zero mention of error code <code>err-503</code>.</td>
         </tr>
         <tr>
           <td><strong>D2</strong></td>
-          <td><code>root k-t-b pattern mafal turns k-t-b into maktab office desk</code></td>
+          <td><code>error err-503 triggers exponential err-503 pause when server temporarily unavailable</code></td>
           <td>$10$</td>
-          <td><strong>True best note!</strong> Explains <code>k-t-b</code> + place pattern (<em>maktab</em> = desk/office), written in English.</td>
+          <td><strong>True best note!</strong> Explains <code>err-503</code> + exponential pause (backoff), without using the exact words &ldquo;retry&rdquo; or &ldquo;backoff&rdquo;.</td>
         </tr>
         <tr>
           <td><strong>D3</strong></td>
-          <td><code>root k-t-b means writing book kitab writer katib</code></td>
+          <td><code>error err-503 means quota limit hit wait reset</code></td>
           <td>$8$</td>
-          <td>Right root (<code>k-t-b</code>), but about books/writers rather than the place pattern.</td>
+          <td>Right code (<code>err-503</code>), but about quota limits rather than retry backoff.</td>
         </tr>
         <tr>
           <td><strong>D4</strong></td>
-          <td><code>root q-r-a means reading quran recitation</code></td>
+          <td><code>nightly database backup snapshot retention policy</code></td>
           <td>$6$</td>
-          <td>Different root entirely (<code>q-r-a</code>).</td>
+          <td>Unrelated topic (database backups).</td>
         </tr>
       </tbody>
     </table>
@@ -596,30 +599,30 @@
   </p>
   <div class="math-box">
     $$\begin{aligned}
-      \text{IDF}(\text{k-t-b}): &\quad \text{df} = 2 \;\Rightarrow\; \ln\!\left(1 + \frac{4 - 2 + 0.5}{2 + 0.5}\right) = \ln(1 + 1.0) = \mathbf{0.6931} \\[8pt]
-      \text{IDF}(\text{tempat}): &\quad \text{df} = 1 \;\Rightarrow\; \ln\!\left(1 + \frac{4 - 1 + 0.5}{1 + 0.5}\right) = \ln(1 + 2.3333) = \mathbf{1.2040} \\[8pt]
-      \text{IDF}(\text{menulis}): &\quad \text{df} = 1 \;\Rightarrow\; \ln\!\left(1 + \frac{4 - 1 + 0.5}{1 + 0.5}\right) = \ln(1 + 2.3333) = \mathbf{1.2040}
+      \text{IDF}(\text{err-503}): &\quad \text{df} = 2 \;\Rightarrow\; \ln\!\left(1 + \frac{4 - 2 + 0.5}{2 + 0.5}\right) = \ln(1 + 1.0) = \mathbf{0.6931} \\[8pt]
+      \text{IDF}(\text{retry}): &\quad \text{df} = 1 \;\Rightarrow\; \ln\!\left(1 + \frac{4 - 1 + 0.5}{1 + 0.5}\right) = \ln(1 + 2.3333) = \mathbf{1.2040} \\[8pt]
+      \text{IDF}(\text{backoff}): &\quad \text{df} = 1 \;\Rightarrow\; \ln\!\left(1 + \frac{4 - 1 + 0.5}{1 + 0.5}\right) = \ln(1 + 2.3333) = \mathbf{1.2040}
     \end{aligned}$$
   </div>
 
   <p><strong>Step 2 — BM25 scores for all 4 documents:</strong></p>
   <div class="math-box">
     $$\begin{aligned}
-      \text{D1 } (|D|=8): &\quad \text{tempat } (\text{tf}=2):\; 1.2040 \cdot \frac{2 \cdot 2.5}{2 + 1.5(1.0)} = 1.7200 \\
-                          &\quad \text{menulis } (\text{tf}=1):\; 1.2040 \cdot \frac{1 \cdot 2.5}{1 + 1.5(1.0)} = 1.2040 \\
+      \text{D1 } (|D|=8): &\quad \text{retry } (\text{tf}=2):\; 1.2040 \cdot \frac{2 \cdot 2.5}{2 + 1.5(1.0)} = 1.7200 \\
+                          &\quad \text{backoff } (\text{tf}=1):\; 1.2040 \cdot \frac{1 \cdot 2.5}{1 + 1.5(1.0)} = 1.2040 \\
                           &\quad \text{Total} = 1.7200 + 1.2040 = \mathbf{2.924} \quad (\text{BM25 \#1}) \\[8pt]
       \text{D2 } (|D|=10): &\quad \text{len factor} = 1 - 0.75 + 0.75 \cdot \frac{10}{8} = 1.1875 \\
-                           &\quad \text{k-t-b } (\text{tf}=2):\; 0.6931 \cdot \frac{2 \cdot 2.5}{2 + 1.5(1.1875)} = \frac{3.4657}{3.7813} = \mathbf{0.917} \quad (\text{BM25 \#2}) \\[8pt]
-      \text{D3 } (|D|=8): &\quad \text{k-t-b } (\text{tf}=1):\; 0.6931 \cdot \frac{1 \cdot 2.5}{1 + 1.5(1.0)} = \mathbf{0.693} \quad (\text{BM25 \#3}) \\[8pt]
+                           &\quad \text{err-503 } (\text{tf}=2):\; 0.6931 \cdot \frac{2 \cdot 2.5}{2 + 1.5(1.1875)} = \frac{3.4657}{3.7813} = \mathbf{0.917} \quad (\text{BM25 \#2}) \\[8pt]
+      \text{D3 } (|D|=8): &\quad \text{err-503 } (\text{tf}=1):\; 0.6931 \cdot \frac{1 \cdot 2.5}{1 + 1.5(1.0)} = \mathbf{0.693} \quad (\text{BM25 \#3}) \\[8pt]
       \text{D4 } (|D|=6): &\quad \text{no query words} \;\Rightarrow\; \mathbf{0.000} \quad (\text{BM25 \#4})
     \end{aligned}$$
   </div>
   <p>
-    Notice what happened! BM25 picked <strong>D1</strong> as #1 because it matched the two rare Indonesian words, even though D1 never mentions root <code>k-t-b</code>.
+    Notice what happened! BM25 picked <strong>D1</strong> as #1 because it matched the two rare query words (<code>retry</code> and <code>backoff</code>), even though D1 never mentions error code <code>err-503</code>.
   </p>
 
   <p>
-    <strong>Step 3 — Dense Cosine Similarity:</strong> Suppose a tiny 3-number embedding space measures <code>[writing/k-t-b, place/pattern, reading/q-r-a]</code>. The query vector is $\mathbf{q} = [0.6,\; 0.8,\; 0.0]$ (length $\|\mathbf{q}\|_2 = \sqrt{0.36 + 0.64} = 1.0$).
+    <strong>Step 3 — Dense Cosine Similarity:</strong> Suppose a tiny 3-number embedding space measures <code>[error/err-503, retry/backoff, backup/storage]</code>. The query vector is $\mathbf{q} = [0.6,\; 0.8,\; 0.0]$ (length $\|\mathbf{q}\|_2 = \sqrt{0.36 + 0.64} = 1.0$).
   </p>
   <div class="math-box">
     $$\begin{aligned}
@@ -752,18 +755,18 @@
       <em>Fix:</em> Clamp the denominator with <code>np.maximum(norms, 1e-12)</code>.
     </li>
     <li>
-      <strong>Skipping text normalization before BM25 (especially for Arabic).</strong>
-      <em>Symptom:</em> Searching <code>كتب</code> misses <code>كَتَبَ</code> (same letters, with vowel marks).
+      <strong>Skipping text normalization before BM25 (especially for Unicode / punctuation / diacritics).</strong>
+      <em>Symptom:</em> Searching <code>resume</code> misses <code>résumé</code>, or searching <code>err-503</code> misses <code>ERR-503:</code>.
       <em>Cause:</em> BM25 matches exact strings byte-for-byte.
-      <em>Fix:</em> Lowercase Latin text and strip Arabic diacritics (<em>tashkeel</em>) plus unify <em>alef/hamza</em> variants consistently on both index and query text.
+      <em>Fix:</em> Apply consistent Unicode folding, lowercasing, punctuation stripping, and diacritic removal on both index and query text.
     </li>
   </ul>
 
   <h2>Where It Shows Up Today</h2>
   <ul>
     <li><strong>Production search platforms:</strong> Azure AI Search, Elasticsearch, OpenSearch, Qdrant, and Weaviate all ship built-in <strong>BM25 + Dense Vector + RRF</strong> as their recommended default hybrid mode.</li>
-    <li><strong>The <code>arabic-srs-mcp</code> project:</strong> Powers <code>search_grammar_notes(query)</code> so students can search by exact 3-letter Arabic roots (<code>k-t-b</code>, <code>s-j-d</code>) <em>and</em> Indonesian/English descriptions (&ldquo;pola tempat&rdquo;, &ldquo;place of writing&rdquo;) in one query.</li>
-    <li><strong>Drill 8 (Spaced Repetition):</strong> Implements BM25, L2-normalized cosine similarity, and RRF from scratch in Python/NumPy—the exact functions in the minimal code below.</li>
+    <li><strong>Knowledge-base &amp; documentation assistants:</strong> Combining exact error codes, config keys, or SKU numbers with natural-language questions across wikis, support tickets, and multilingual notes.</li>
+    <li><strong>Minimal from-scratch implementation:</strong> BM25, L2-normalized cosine similarity, and RRF require only standard Python and NumPy—shown in full below.</li>
   </ul>
 
   <h2>Minimal Code (Verified on the 4-Doc Example)</h2>
@@ -775,10 +778,10 @@
 import numpy as np
 
 docs = [
-    ("D1", "catatan tempat belajar dan tempat menulis bahasa arab"),
-    ("D2", "root k-t-b pattern mafal turns k-t-b into maktab office desk"),
-    ("D3", "root k-t-b means writing book kitab writer katib"),
-    ("D4", "root q-r-a means reading quran recitation"),
+    ("D1", "guide retry jobs and retry backoff delay safely"),
+    ("D2", "error err-503 triggers exponential err-503 pause when server temporarily unavailable"),
+    ("D3", "error err-503 means quota limit hit wait reset"),
+    ("D4", "nightly database backup snapshot retention policy"),
 ]
 doc_ids = [d_id for d_id, _ in docs]
 corpus = [text.lower().split() for _, text in docs]
@@ -819,7 +822,7 @@ def rrf_fuse(ranked_lists, k=60):
     return sorted(fused.items(), key=lambda x: -x[1])
 
 
-query = ["k-t-b", "tempat", "menulis"]
+query = ["err-503", "retry", "backoff"]
 q_vec = np.array([0.6, 0.8, 0.0])
 doc_vecs = np.array([
     [0.2, 0.6, 0.5],  # D1
@@ -855,48 +858,7 @@ RRF hybrid:    [('D2', 0.03252), ('D1', 0.03227), ('D3', 0.032), ('D4', 0.03125)
     </p>
   </div>
 
-  <h2>Homework (About 15 Minutes)</h2>
-  <ol>
-    <li>
-      <strong>TF saturation ceiling:</strong> Suppose a document has average length ($|D| = \text{avgdl}$) and $k_1 = 1.5$. Compute the BM25 TF factor $\frac{\text{tf} \cdot (k_1 + 1)}{\text{tf} + k_1}$ for $\text{tf} = 1, 3, 10$, and $100$. What is the hard ceiling it can never cross?
-    </li>
-    <li>
-      <strong>Why L2 normalization matters:</strong> Let $\mathbf{q} = [1, 0]$, $\mathbf{d}_{\text{short}} = [0.8, 0.2]$, and $\mathbf{d}_{\text{long}} = [2.0, 2.0]$. Which document wins under raw <em>dot product</em>? Which document wins under <em>cosine similarity</em>? Why?
-    </li>
-    <li>
-      <strong>Why $k = 60$ beats $k = 1$ in RRF:</strong> Compare <strong>Doc A</strong> (BM25 #1, Cosine #4) against <strong>Doc B</strong> (BM25 #2, Cosine #2). Compute both RRF scores with $k = 1$ and again with $k = 60$. Which document wins in each case?
-    </li>
-  </ol>
-
-  <details>
-    <summary>Click to reveal homework answers</summary>
-    <ol>
-      <li>
-        <strong>TF saturation:</strong>
-        <ul>
-          <li>$\text{tf} = 1$: $\frac{1 \times 2.5}{1 + 1.5} = \mathbf{1.0000}$</li>
-          <li>$\text{tf} = 3$: $\frac{3 \times 2.5}{3 + 1.5} = \mathbf{1.6667}$</li>
-          <li>$\text{tf} = 10$: $\frac{10 \times 2.5}{10 + 1.5} = \mathbf{2.1739}$</li>
-          <li>$\text{tf} = 100$: $\frac{100 \times 2.5}{100 + 1.5} = \mathbf{2.4631}$</li>
-        </ul>
-        <strong>Hard ceiling:</strong> $k_1 + 1 = \mathbf{2.5}$. As $\text{tf} \to \infty$, $\frac{\text{tf}}{\text{tf} + k_1} \to 1$, so the score flattens out below $2.5$.
-      </li>
-      <li>
-        <strong>Dot product vs. Cosine:</strong>
-        <ul>
-          <li><strong>Raw dot product:</strong> $\mathbf{q} \cdot \mathbf{d}_{\text{short}} = 0.800$, while $\mathbf{q} \cdot \mathbf{d}_{\text{long}} = \mathbf{2.000}$ ($\mathbf{d}_{\text{long}}$ wins just because its numbers are bigger).</li>
-          <li><strong>Cosine similarity:</strong> $\cos(\mathbf{q}, \mathbf{d}_{\text{short}}) = \frac{0.8}{\sqrt{0.68}} = \mathbf{0.9701}$, while $\cos(\mathbf{q}, \mathbf{d}_{\text{long}}) = \frac{2.0}{\sqrt{8}} = 0.7071$ ($\mathbf{d}_{\text{short}}$ wins because its <em>angle</em> is much closer to $\mathbf{q}$!).</li>
-        </ul>
-      </li>
-      <li>
-        <strong>RRF $k = 1$ vs. $k = 60$:</strong>
-        <ul>
-          <li><strong>At $k = 1$:</strong> Doc A $= \frac{1}{2} + \frac{1}{5} = \mathbf{0.70000}$ vs. Doc B $= \frac{1}{3} + \frac{1}{3} = 0.66667$ $\rightarrow$ <strong>Doc A wins</strong> (small $k$ over-rewards a single #1 spot).</li>
-          <li><strong>At $k = 60$:</strong> Doc A $= \frac{1}{61} + \frac{1}{64} = 0.03202$ vs. Doc B $= \frac{1}{62} + \frac{1}{62} = \mathbf{0.03226}$ $\rightarrow$ <strong>Doc B wins</strong> ($k = 60$ rewards strong consensus across both search lanes).</li>
-        </ul>
-      </li>
-    </ol>
-  </details>
+  
 
   <h2>Flashcards (Anki Ready)</h2>
   <div class="table-wrap">
@@ -910,7 +872,7 @@ RRF hybrid:    [('D2', 0.03252), ('D1', 0.03227), ('D3', 0.032), ('D4', 0.03125)
       <tbody>
         <tr>
           <td>Why use Hybrid RAG instead of pure dense vector search?</td>
-          <td>Dense embeddings capture meaning and translations well, but can blur exact IDs, codes, or rare roots (like <code>k-t-b</code>). Pairing dense search with BM25 covers both exact matches and paraphrases.</td>
+          <td>Dense embeddings capture meaning and translations well, but can blur exact IDs, error codes, or part numbers (like <code>err-503</code>). Pairing dense search with BM25 covers both exact matches and paraphrases.</td>
         </tr>
         <tr>
           <td>What do $k_1$ and $b$ control in BM25?</td>

@@ -285,6 +285,8 @@
   <li><strong>Momentum.</strong> A running average of the slope itself. Steps follow the recent trend instead of each noisy slope, like a heavy ball that keeps rolling.</li>
   <li><strong>Bias correction.</strong> A fix for running averages that start at 0, which come out too small for their first steps. Adam divides them by $1 - \beta^t$ at step $t$ to scale them back up.</li>
   <li><strong>Weight decay.</strong> A small pull of every knob towards 0 at every step, which keeps knobs from growing large. It is the <strong>W</strong> in AdamW.</li>
+  <li><strong>Adam.</strong> Adaptive optimizer that combines <em>momentum</em> (running average of slopes) with a per-knob running average of squared slopes (to scale step sizes individually), corrected at early steps via <em>bias correction</em>.</li>
+  <li><strong>AdamW.</strong> Adam with <em>decoupled weight decay</em>: the small pull toward zero is applied directly to each knob outside the adaptive gradient scaling, preventing giant gradients from weakening regularization.</li>
   <li><strong>Curvature.</strong> How quickly the slope changes from one point to the next: a steep, narrow valley has high curvature, a wide, flat one low curvature.</li>
   <li><strong>Diverge.</strong> Blow up: each step overshoots more than the last, and the loss runs off towards infinity.</li>
 </ul>

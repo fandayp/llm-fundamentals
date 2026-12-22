@@ -279,11 +279,15 @@
 
 <h2>Key Terms</h2>
 <ul>
+  <li><strong>Normalization.</strong> Rescaling drifted activation vectors back to a predictable size before the next layer reads them, stabilizing gradients and speeding up training.</li>
   <li><strong>Feature.</strong> One of the $d$ numbers in a token's vector, the one at position $j$. In a table with one token per row, a feature is a column.</li>
   <li><strong>Mean and variance.</strong> The mean ($\mu$) is the average. The <em>variance</em> ($\sigma^2$) is the average squared distance from the mean, $\text{mean}((x - \mu)^2)$, and its square root, the <em>standard deviation</em> ($\sigma$), is the typical spread around the mean.</li>
   <li><strong>RMS (root mean square).</strong> $\sqrt{\text{mean}(x^2)}$: the typical size of the numbers, ignoring their signs (1.6). It equals the standard deviation when the mean is $0$.</li>
   <li><strong>Re-centering and re-scaling.</strong> Subtracting the mean is re-centering; dividing by a spread or size is re-scaling. LayerNorm does both; RMSNorm only re-scales.</li>
   <li><strong>Gain ($\gamma$) and bias ($\beta$).</strong> Learned per-feature knobs applied after normalizing ($y_j = \gamma_j \hat{x}_j + \beta_j$) so the model can stretch or shift any feature if it needs to. RMSNorm usually keeps only $\gamma$, and <code>microgpt</code> keeps neither.</li>
+  <li><strong>BatchNorm.</strong> Normalizes each feature across all examples in a batch; effective for vision CNNs, but mixes tokens across examples and needs separate running stats at inference time.</li>
+  <li><strong>LayerNorm.</strong> Normalizes across all features of one token independently by both re-centering (subtracting $\mu$) and re-scaling (dividing by $\sigma$).</li>
+  <li><strong>RMSNorm.</strong> A simpler, faster variant of LayerNorm that skips re-centering and only divides by the token's <em>RMS</em>, used by Llama, Qwen, and <code>microgpt</code>.</li>
   <li><strong>Pre-norm vs. post-norm.</strong> Pre-norm normalizes the copy going <em>into</em> attention and the MLP, leaving the residual highway untouched. Post-norm normalizes the stream <em>after</em> adding, which makes deep models fragile early in training.</li>
 </ul>
 

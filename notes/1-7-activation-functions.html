@@ -285,6 +285,10 @@
   <li><strong>Saturate.</strong> Where a curve goes flat, big inputs all give nearly the same output and the slope is close to $0$. Backpropagation (1.2) multiplies slopes layer by layer, so a flat stretch passes almost nothing back.</li>
   <li><strong>Dead unit.</strong> A ReLU unit whose input is negative for every example. Its output and its slope are always $0$, so training can no longer move its knobs.</li>
   <li><strong>Gate.</strong> A number between "off" ($0$) and "on" ($1$) that multiplies another number to decide how much of it passes.</li>
+  <li><strong>Sigmoid &amp; tanh.</strong> Classic S-shaped curves that squash inputs into $(0, 1)$ (sigmoid) or $(-1, 1)$ (tanh). Both <em>saturate</em> at extreme inputs, causing vanishing slopes in deep stacks.</li>
+  <li><strong>ReLU &amp; leaky ReLU.</strong> ReLU outputs $\max(0, z)$ (simple, fast, non-saturating on positives, but risks <em>dead units</em> on negatives). Leaky ReLU replaces the flat $0$ with a tiny slope ($\alpha z$, e.g. $0.01z$) so negative units keep learning.</li>
+  <li><strong>GELU &amp; SiLU.</strong> Smooth modern cousins of ReLU used in transformers: GELU weights $z$ by a Gaussian probability, while SiLU (Swish) multiplies $z$ by $\sigma(z)$, dipping slightly below $0$ before rising smoothly.</li>
+  <li><strong>SwiGLU.</strong> The gated MLP used in modern LLMs (Llama, Mistral, Qwen): passes one linear projection through SiLU to form a <em>gate</em>, then multiplies it element-wise with a second linear projection.</li>
 </ul>
 
 <h2>From the Step to SwiGLU</h2>

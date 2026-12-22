@@ -283,6 +283,8 @@
   <li><strong>Peak learning rate ($\eta_{\text{peak}}$).</strong> The largest step size the schedule reaches. It remains the single most important hyperparameter to tune, and each schedule shape has its own best peak.</li>
   <li><strong>Warmup ($W$).</strong> The first few hundred or thousand steps, during which the learning rate climbs linearly from near $0$ up to $\eta_{\text{peak}}$.</li>
   <li><strong>Decay (cooldown / annealing).</strong> The phase where the learning rate falls toward its final value so the knobs can settle below the mini-batch noise floor.</li>
+  <li><strong>Cosine decay.</strong> A smooth half-cosine curve lowering the learning rate from $\eta_{\text{peak}}$ down to a small floor (often $10\%$ of peak) over a pre-planned total step count.</li>
+  <li><strong>Linear decay to zero.</strong> A straight-line drop from $\eta_{\text{peak}}$ all the way to $0$ (used in <code>microgpt</code>), often matching or beating cosine decay with simpler math.</li>
   <li><strong>WSD (Warmup–Stable–Decay).</strong> A three-phase schedule: linear warmup, a flat plateau at $\eta_{\text{peak}}$, and a short linear cooldown over the final $10\%$–$20\%$ of steps.</li>
 </ul>
 

@@ -280,8 +280,9 @@
 <h2>Key Terms</h2>
 <ul>
   <li><strong>Dense vs. sparse model.</strong> A dense model activates $100\%$ of its parameters on every token. A sparse MoE activates only a tiny fraction (typically $3\%$ to $28\%$) per token.</li>
+  <li><strong>Mixture of Experts (MoE).</strong> A sparse architecture replacing each transformer block's single MLP with $N$ parallel <em>experts</em> and a learned <em>router</em>, decoupling stored knowledge capacity from per-token compute.</li>
   <li><strong>Expert ($E_i$).</strong> One small feed-forward network (MLP) inside a transformer layer. A layer may hold anywhere from $8$ large experts (Mixtral) to $256$ fine-grained experts (DeepSeek-V3).</li>
-  <li><strong>Router (gate, $W_r$).</strong> A tiny linear layer that scores every expert for the current token $x$, turns the scores into probabilities with softmax, keeps the top-$k$, and renormalizes them into blending weights $g_i$.</li>
+  <li><strong>Router (gate, $W_r$) and top-$k$ routing.</strong> A tiny linear layer that scores every expert for the current token $x$, turns the scores into probabilities with softmax, keeps only the top-$k$ experts per token, and renormalizes them into blending weights $g_i$.</li>
   <li><strong>Total vs. active parameters.</strong> <em>Total</em> parameters = every stored expert (sets VRAM). <em>Active</em> parameters = attention + only the top-$k$ experts run per token (sets FLOPs and decode speed).</li>
   <li><strong>Load balancing (router collapse).</strong> Left unchecked, a few favored experts train faster and get picked even more while others sit idle. Fixed via an auxiliary <em>balance loss</em> (Switch Transformer) or <em>bias nudging</em> (DeepSeek-V3).</li>
   <li><strong>Shared expert.</strong> An always-on expert used by every token alongside the routed top-$k$ experts, holding general knowledge so routed experts don't duplicate it.</li>
