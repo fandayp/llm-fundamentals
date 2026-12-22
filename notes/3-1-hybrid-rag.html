@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3.1 Hybrid RAG: BM25, Cosine Similarity &amp; RRF — Concept Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+  <style>
+    :root {
+      --bg: #faf6f0;
+      --surface: #fffdf9;
+      --surface-alt: #f3ece1;
+      --border: #e5dacb;
+      --text: #2c221c;
+      --muted: #625246;
+      --accent: #4f6d52;
+      --accent-deep: #3d5640;
+      --accent-soft: #ecf2eb;
+      --accent-border: #c6d6c4;
+      --warn-bg: #fbf4e2;
+      --warn-border: #c58b2a;
+      --danger-bg: #faebeb;
+      --danger-border: #b84a4a;
+      --code-bg: #201a16;
+      --code-text: #f4eee6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.65;
+      color: var(--text);
+      background: var(--bg);
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 5rem;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    header {
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 1.25rem;
+      margin-bottom: 2rem;
+    }
+    .kicker {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      margin-bottom: 0.35rem;
+    }
+    h1, h2 {
+      font-family: "Lora", Georgia, Cambria, "Times New Roman", serif;
+      font-weight: 500;
+      color: var(--text);
+    }
+    h1 {
+      font-size: 2rem;
+      line-height: 1.2;
+      margin: 0 0 0.5rem;
+    }
+    .meta {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .meta strong { color: var(--text); }
+    h2 {
+      font-size: 1.35rem;
+      margin-top: 2.5rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border);
+    }
+    h3 {
+      font-size: 1.08rem;
+      margin-top: 1.5rem;
+      margin-bottom: 0.5rem;
+      color: var(--text);
+    }
+    p { margin: 0 0 1rem; }
+    ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+    li { margin-bottom: 0.45rem; }
+    a { color: var(--accent-deep); }
+    .callout {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      padding: 1rem 1.25rem;
+      border-radius: 0 8px 8px 0;
+      margin: 1.5rem 0;
+    }
+    .callout strong { color: var(--accent); }
+    .callout.warn {
+      background: var(--warn-bg);
+      border-left-color: var(--warn-border);
+    }
+    .callout.warn strong { color: #8a5d14; }
+    .callout.danger {
+      background: var(--danger-bg);
+      border-left-color: var(--danger-border);
+    }
+    .callout.danger strong { color: #8c2d2d; }
+    .callout-title {
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      color: var(--text);
+    }
+    .math-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      margin: 1.25rem 0;
+      overflow-x: auto;
+    }
+    figure, .figure {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin: 1.5rem 0;
+      text-align: center;
+    }
+    figure svg, .figure svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    figcaption, .figure figcaption {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 0.5rem;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1.25rem 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.5rem 0;
+      font-size: 0.93rem;
+    }
+    .table-wrap table {
+      margin: 0;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-weight: 600;
+      color: var(--text);
+    }
+    tr:nth-child(even) td {
+      background: #f8f3eb;
+    }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 1.1rem 1.25rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      margin: 1.25rem 0;
+    }
+    code {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+    }
+    p code, li code, td code {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      color: var(--text);
+    }
+    pre code {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: inherit;
+    }
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1.1rem;
+      margin: 1rem 0;
+    }
+    summary {
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--accent);
+    }
+    details[open] summary {
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent-deep);
+      border: 1px solid var(--accent-border);
+    }
+    .badge-red {
+      display: inline-block;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--danger-bg);
+      color: #8c2d2d;
+      border: 1px solid #e6c5c5;
+    }
+    .note-nav {
+      margin-bottom: 1.5rem;
+    }
+    .note-nav a {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .note-nav a:hover {
+      color: var(--text);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    .ai-disclaimer {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 6px 6px 0;
+      padding: 0.75rem 1rem;
+      margin: 0 0 1.75rem;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    .ai-disclaimer strong {
+      color: var(--text);
+    }
+    .related-labs {
+      margin-top: 3rem;
+      padding: 1.15rem 1.35rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+    }
+    .related-labs-title {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      margin: 0 0 0.75rem;
+    }
+    .related-labs ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .related-labs li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      padding: 0.5rem 0;
+      margin: 0;
+      border-top: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+    .related-labs li:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+    .related-labs li:last-child {
+      padding-bottom: 0;
+    }
+    .related-labs-links {
+      display: inline-flex;
+      gap: 0.5rem;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+    }
+    .related-labs-links a {
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .related-labs-links a:hover {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent-deep);
+    }
+  </style>
+</head>
+<body>
+<main>
+
+  <nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+  <header>
+    <div class="kicker">Level 3 &middot; Retrieval, Agents &amp; Evaluation</div>
+    <h1>3.1 Hybrid RAG: BM25, Cosine Similarity &amp; RRF</h1>
+    <div class="meta">
+      <strong>Builds on:</strong> 1.4 Tokens and embeddings &nbsp;&middot;&nbsp;
+      <strong>Pairs with:</strong> Drill 8 &nbsp;&middot;&nbsp;
+      <strong>Next:</strong> 3.2 Tool Calling, MCP (SDK v2) &amp; Zero-Hallucination Guardrails
+    </div>
+  </header>
+  <div class="ai-disclaimer" role="note">
+    <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+  </div>
+
+
+  <p>
+    An LLM only knows what it saw during training. It does not know your private notes, your database, or exact grammar cards you wrote yesterday. <strong>RAG</strong> (Retrieval-Augmented Generation) fixes that: before the LLM answers, a search step finds the most relevant notes and pastes them into the prompt.
+  </p>
+  <p>
+    There are two main ways to search text. <strong>BM25</strong> looks for exact matching words. <strong>Cosine similarity</strong> turns sentences into vectors (lists of numbers) and looks for similar meaning, even when the words are different. Each search method has a blind spot. <strong>Hybrid RAG</strong> runs <em>both</em> searches side by side and merges their two ranked lists using <strong>Reciprocal Rank Fusion (RRF)</strong>, a simple formula that needs zero tuning.
+  </p>
+
+  <h2>Key Terms</h2>
+  <ul>
+    <li><strong>Corpus:</strong> The full collection of documents (or short text chunks) you want to search. Its total count is $N$.</li>
+    <li><strong>Lexical (sparse) search:</strong> Searching by exact words or character strings. If you type <code>k-t-b</code>, it looks literally for the text <code>k-t-b</code>.</li>
+    <li><strong>Semantic (dense) search:</strong> Turning each document and query into a learned embedding vector (from Note 1.4) so texts with similar meaning land close together, even in different languages.</li>
+    <li><strong>Term Frequency ($\text{tf}$):</strong> How many times a query word appears inside one specific document.</li>
+    <li><strong>Document Frequency ($\text{df}$):</strong> How many documents in the whole corpus contain that word at least once.</li>
+    <li><strong>IDF (Inverse Document Frequency):</strong> A rarity weight. Common words like &ldquo;the&rdquo; or &ldquo;dan&rdquo; get a low weight; rare words like <code>k-t-b</code> or <code>maktab</code> get a high weight.</li>
+    <li><strong>TF saturation:</strong> The rule that seeing a word twice helps more than seeing it once, but seeing it 50 times is <em>not</em> 50 times better. The bonus flattens out.</li>
+    <li><strong>L2 norm ($\|\mathbf{v}\|_2$):</strong> The straight-line length of a vector, computed as $\sqrt{v_1^2 + v_2^2 + \dots + v_d^2}$. Dividing a vector by its length turns it into a unit vector of length $1$.</li>
+    <li><strong>Cosine similarity:</strong> The dot product of two unit vectors. It measures whether two vectors point in the same direction ($+1$ = identical direction, $0$ = unrelated, $-1$ = opposite).</li>
+    <li><strong>Reciprocal Rank Fusion (RRF):</strong> A way to merge two or more ranked lists using only each document&rsquo;s <em>rank position</em> ($1, 2, 3, \dots$), completely ignoring the raw score scales.</li>
+  </ul>
+
+  <h2>The Big Picture: Why One Search Is Not Enough</h2>
+  <p>
+    Suppose you are building an Arabic study assistant and your notes mix Arabic roots, English grammar terms, and Indonesian explanations. Now a user asks: <code>k-t-b tempat menulis</code> (looking for the root <code>k-t-b</code> and the Indonesian phrase for &ldquo;place of writing&rdquo;).
+  </p>
+  <ul>
+    <li><strong>BM25 alone</strong> is awesome at exact codes, names, and roots like <code>k-t-b</code> or <code>surah 2:255</code>. It never guesses or blurs rare IDs. <em>Blind spot:</em> if a note says &ldquo;office desk&rdquo; instead of &ldquo;tempat menulis&rdquo;, BM25 scores those words as $0$.</li>
+    <li><strong>Dense vector search alone</strong> is awesome at meaning and translation. A good multilingual embedding knows &ldquo;tempat menulis&rdquo;, &ldquo;place of writing&rdquo;, and &ldquo;maktab&rdquo; mean almost the same thing. <em>Blind spot:</em> exact rare symbols, spelling codes, or unfamiliar roots can get smeared together by the embedding model.</li>
+    <li><strong>Hybrid RAG</strong> runs both search engines in parallel and lets <strong>RRF</strong> act as the referee. A note that shows up near the top of <em>both</em> lists floats straight to #1.</li>
+  </ul>
+
+  <figure>
+    <svg viewBox="0 0 760 270" width="760" height="270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hybrid RAG pipeline diagram">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#4b5563" />
+        </marker>
+      </defs>
+
+      <!-- Query Box -->
+      <rect x="16" y="98" width="136" height="72" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2" />
+      <text x="84" y="126" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">User Query</text>
+      <text x="84" y="146" text-anchor="middle" font-size="11.5" fill="#4b5563">"k-t-b tempat</text>
+      <text x="84" y="160" text-anchor="middle" font-size="11.5" fill="#4b5563">menulis"</text>
+
+      <!-- Arrows from Query to Lanes -->
+      <path d="M 152 120 L 204 68" stroke="#4b5563" stroke-width="1.8" fill="none" marker-end="url(#arrow)" />
+      <path d="M 152 148 L 204 200" stroke="#4b5563" stroke-width="1.8" fill="none" marker-end="url(#arrow)" />
+
+      <!-- Lane 1: BM25 -->
+      <rect x="210" y="24" width="210" height="86" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8" />
+      <text x="315" y="47" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">Lane 1: BM25 (Exact Words)</text>
+      <text x="315" y="67" text-anchor="middle" font-size="11.5" fill="#374151">Rare-word IDF + TF saturation</text>
+      <text x="315" y="84" text-anchor="middle" font-size="11.5" fill="#374151">Scores: 0 to ~20 (unbounded)</text>
+      <text x="315" y="101" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">Rank: #1 D1, #2 D2, #3 D3, #4 D4</text>
+
+      <!-- Lane 2: Dense Cosine -->
+      <rect x="210" y="158" width="210" height="86" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8" />
+      <text x="315" y="181" text-anchor="middle" font-size="13" font-weight="700" fill="#15803d">Lane 2: Cosine (Meaning)</text>
+      <text x="315" y="201" text-anchor="middle" font-size="11.5" fill="#374151">Unit-vector dot product</text>
+      <text x="315" y="218" text-anchor="middle" font-size="11.5" fill="#374151">Scores: -1.0 to +1.0</text>
+      <text x="315" y="235" text-anchor="middle" font-size="11" font-weight="700" fill="#166534">Rank: #1 D2, #2 D3, #3 D1, #4 D4</text>
+
+      <!-- Arrows to RRF -->
+      <path d="M 420 68 L 474 118" stroke="#4b5563" stroke-width="1.8" fill="none" marker-end="url(#arrow)" />
+      <path d="M 420 200 L 474 150" stroke="#4b5563" stroke-width="1.8" fill="none" marker-end="url(#arrow)" />
+
+      <!-- RRF Box -->
+      <rect x="480" y="84" width="136" height="100" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2" />
+      <text x="548" y="109" text-anchor="middle" font-size="13" font-weight="700" fill="#92400e">RRF Fusion</text>
+      <text x="548" y="129" text-anchor="middle" font-size="11.5" fill="#374151">Ignores raw scores!</text>
+      <text x="548" y="148" text-anchor="middle" font-size="12" font-weight="700" fill="#111827">sum 1 / (60 + rank)</text>
+      <text x="548" y="169" text-anchor="middle" font-size="11" fill="#92400e">Rewards consensus</text>
+
+      <!-- Arrow to Final Output -->
+      <path d="M 616 134 L 646 134" stroke="#4b5563" stroke-width="1.8" fill="none" marker-end="url(#arrow)" />
+
+      <!-- Top-k Output Box -->
+      <rect x="652" y="88" width="94" height="92" rx="10" fill="#ffffff" stroke="#111827" stroke-width="1.8" />
+      <text x="699" y="112" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111827">Final Top-k</text>
+      <text x="699" y="133" text-anchor="middle" font-size="12" font-weight="700" fill="#2563eb">#1 D2</text>
+      <text x="699" y="150" text-anchor="middle" font-size="11.5" fill="#374151">#2 D1</text>
+      <text x="699" y="166" text-anchor="middle" font-size="11.5" fill="#374151">#3 D3</text>
+    </svg>
+    <figcaption>Hybrid RAG runs exact-word search (BM25) and meaning search (Cosine) in parallel, then merges their rank positions with RRF so the strongest consensus document rises to #1.</figcaption>
+  </figure>
+
+  <div class="callout">
+    <div class="callout-title">Explain it to a friend</div>
+    <p style="margin: 0;">
+      &ldquo;Imagine asking two librarians to find the best page for your question. Librarian A only checks exact spelling in the index. Librarian B reads for meaning and understands synonyms and translations. Their score numbers aren&rsquo;t even on the same scale, so instead of adding their scores, you only look at their top-10 rankings and pick the pages both librarians put near the top.&rdquo;
+    </p>
+  </div>
+
+  <h2>How It Works</h2>
+
+  <h3>Part 1: BM25 (Exact-Word Search)</h3>
+  <p>
+    <strong>In words:</strong> For every word in the query, BM25 gives a document points based on three common-sense ideas: (1) rare words are worth more than common words, (2) repeating a word helps at first but hits a ceiling, and (3) very long documents don&rsquo;t get an unfair advantage just for having more words.
+  </p>
+
+  <div class="math-box">
+    $$\begin{aligned}
+      \text{IDF}(t) &= \ln\!\left(1 + \frac{N - \text{df}(t) + 0.5}{\text{df}(t) + 0.5}\right) \\[10pt]
+      \text{BM25}(D, Q) &= \sum_{t \in Q} \text{IDF}(t) \cdot \frac{\text{tf}(t, D) \cdot (k_1 + 1)}{\text{tf}(t, D) + k_1 \cdot \left(1 - b + b \cdot \frac{|D|}{\text{avgdl}}\right)}
+    \end{aligned}$$
+  </div>
+
+  <p><strong>Line by line:</strong></p>
+  <ul>
+    <li><strong>$\text{IDF}(t)$ (rarity score):</strong> $N$ is the total number of documents and $\text{df}(t)$ is how many documents contain word $t$. When a word is rare ($\text{df}$ is small), the fraction inside $\ln$ is big, so $\text{IDF}$ is big. The leading $1 +$ guarantees $\text{IDF}$ is never negative, even on a tiny corpus where a word appears in more than half the notes.</li>
+    <li><strong>$\text{tf}(t, D)$ (term count):</strong> How many times word $t$ appears inside document $D$. If $\text{tf} = 0$, this word adds $0$ to the score.</li>
+    <li><strong>$k_1$ (saturation knob, usually $1.5$):</strong> Controls how fast repeats stop helping. Look at the fraction when $|D| = \text{avgdl}$: it simplifies to $\frac{\text{tf} \cdot (k_1 + 1)}{\text{tf} + k_1}$. When $\text{tf} = 1$, this equals $1.0$. Even if someone spams the word $1{,}000$ times, the fraction can <em>never</em> pass $k_1 + 1 = 2.5$.</li>
+    <li><strong>$b$ (length knob, usually $0.75$):</strong> Compares document length $|D|$ against the average document length $\text{avgdl}$. If a document is longer than average ($|D| / \text{avgdl} > 1$), the denominator gets larger, gently trimming its score. Setting $b = 0$ turns length normalization off completely.</li>
+  </ul>
+
+  <figure>
+    <svg viewBox="0 0 640 230" width="640" height="230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BM25 term frequency saturation curve">
+      <!-- Axes -->
+      <line x1="65" y1="190" x2="590" y2="190" stroke="#374151" stroke-width="1.5" />
+      <line x1="65" y1="25" x2="65" y2="190" stroke="#374151" stroke-width="1.5" />
+
+      <!-- Horizontal grid & Ceiling at y=2.5 (pixel y = 190 - 2.5*56 = 50) -->
+      <line x1="65" y1="50" x2="590" y2="50" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="6,4" />
+      <text x="586" y="42" text-anchor="end" font-size="11.5" font-weight="700" fill="#dc2626">Hard ceiling = k1 + 1 = 2.50</text>
+
+      <!-- Y ticks: 0, 1.0, 2.0, 2.5 -->
+      <text x="56" y="194" text-anchor="end" font-size="11" fill="#4b5563">0.0</text>
+      <line x1="60" y1="134" x2="65" y2="134" stroke="#374151" stroke-width="1.2" />
+      <text x="56" y="138" text-anchor="end" font-size="11" fill="#4b5563">1.0</text>
+      <line x1="60" y1="78" x2="65" y2="78" stroke="#374151" stroke-width="1.2" />
+      <text x="56" y="82" text-anchor="end" font-size="11" fill="#4b5563">2.0</text>
+      <line x1="60" y1="50" x2="65" y2="50" stroke="#dc2626" stroke-width="1.2" />
+      <text x="56" y="54" text-anchor="end" font-size="11" fill="#dc2626">2.5</text>
+
+      <!-- X ticks: 0, 1, 2, 5, 10, 15, 20 (scale: 25px per tf unit from x=65) -->
+      <text x="65" y="208" text-anchor="middle" font-size="11" fill="#4b5563">0</text>
+      <text x="90" y="208" text-anchor="middle" font-size="11" fill="#4b5563">1</text>
+      <text x="115" y="208" text-anchor="middle" font-size="11" fill="#4b5563">2</text>
+      <text x="190" y="208" text-anchor="middle" font-size="11" fill="#4b5563">5</text>
+      <text x="315" y="208" text-anchor="middle" font-size="11" fill="#4b5563">10</text>
+      <text x="440" y="208" text-anchor="middle" font-size="11" fill="#4b5563">15</text>
+      <text x="565" y="208" text-anchor="middle" font-size="11" fill="#4b5563">20</text>
+      <text x="328" y="225" text-anchor="middle" font-size="12" font-weight="700" fill="#111827">Term count in document (tf)</text>
+
+      <!-- Raw TF line (shoots off top quickly: tf=0->(65,190), tf=3->(140,22)) -->
+      <line x1="65" y1="190" x2="140" y2="22" stroke="#9ca3af" stroke-width="1.6" stroke-dasharray="4,4" />
+      <text x="148" y="34" font-size="11" fill="#6b7280">Raw count (keeps shooting up)</text>
+
+      <!-- BM25 saturation curve for k1=1.5, dl=avgdl:
+           tf=0:(65,190), tf=1:(90,134), tf=2:(115,110), tf=3:(140,96.7),
+           tf=5:(190,82.3), tf=10:(315,68.3), tf=15:(440,62.7), tf=20:(565,59.7) -->
+      <polyline fill="none" stroke="#2563eb" stroke-width="2.6"
+        points="65,190 90,134 115,110 140,96.7 190,82.3 315,68.3 440,62.7 565,59.7" />
+
+      <!-- Highlighted dots -->
+      <circle cx="90" cy="134" r="4" fill="#2563eb" />
+      <text x="98" y="142" font-size="10.5" fill="#1d4ed8">tf=1: 1.00</text>
+      <circle cx="115" cy="110" r="4" fill="#2563eb" />
+      <text x="125" y="117" font-size="10.5" fill="#1d4ed8">tf=2: 1.43</text>
+      <circle cx="315" cy="68.3" r="4" fill="#2563eb" />
+      <text x="315" y="86" text-anchor="middle" font-size="10.5" fill="#1d4ed8">tf=10: 2.17</text>
+      <circle cx="565" cy="59.7" r="4" fill="#2563eb" />
+      <text x="556" y="77" text-anchor="end" font-size="10.5" fill="#1d4ed8">tf=20: 2.33</text>
+    </svg>
+    <figcaption>BM25 TF saturation ($k_1 = 1.5$, $|D| = \text{avgdl}$). The first mention jumps from $0$ to $1.00$, the second adds $+0.43$, and going from $10$ to $20$ mentions barely adds $+0.16$.</figcaption>
+  </figure>
+
+  <h3>Part 2: Dense Search &amp; Cosine Similarity</h3>
+  <p>
+    <strong>In words:</strong> An embedding model reads each document and converts it into a list of numbers (a vector, like $384$ or $1{,}536$ numbers long) that captures its meaning. To compare a query vector $\mathbf{q}$ against a document vector $\mathbf{d}$, we take their dot product and divide by both lengths so we only compare the <em>angle</em> (direction), not how big the numbers are.
+  </p>
+
+  <div class="math-box">
+    $$\cos(\mathbf{q}, \mathbf{d}) = \frac{\mathbf{q} \cdot \mathbf{d}}{\|\mathbf{q}\|_2 \, \|\mathbf{d}\|_2} = \hat{\mathbf{q}} \cdot \hat{\mathbf{d}}, \qquad \text{where } \hat{\mathbf{v}} = \frac{\mathbf{v}}{\max(\|\mathbf{v}\|_2, \varepsilon)}$$
+  </div>
+
+  <p><strong>Line by line:</strong></p>
+  <ul>
+    <li><strong>Dot product ($\mathbf{q} \cdot \mathbf{d} = \sum_i q_i d_i$):</strong> Multiply matching slots and add them up. If both vectors have big positive numbers in the same meaning slots, the sum is big.</li>
+    <li><strong>Dividing by lengths ($\|\mathbf{q}\|_2 \|\mathbf{d}\|_2$):</strong> Rescales both arrows to length $1$ first ($\hat{\mathbf{q}}$ and $\hat{\mathbf{d}}$). That keeps the final similarity cleanly between $-1$ and $+1$.</li>
+    <li><strong>Fast matrix trick:</strong> If you normalize every document row once up front into matrix $\hat{\mathbf{D}}$ of shape $(N, d)$, scoring all $N$ documents at once is a single matrix-vector multiply: $\hat{\mathbf{D}} \hat{\mathbf{q}}$.</li>
+  </ul>
+
+  <h3>Part 3: Reciprocal Rank Fusion (RRF)</h3>
+  <p>
+    <strong>Why you cannot just add the two scores:</strong> BM25 scores might run from $0$ to $18.4$, while cosine scores always live between $-1$ and $+1$. If you simply write <code>bm25 + cosine</code>, BM25&rsquo;s bigger numbers completely bully cosine similarity.
+  </p>
+  <p>
+    <strong>How RRF fixes it:</strong> Throw away the raw score numbers! Sort each search engine&rsquo;s results from best to worst to get 1-based ranks ($1, 2, 3, \dots$). Then give every document points from each list using one tiny formula:
+  </p>
+
+  <div class="math-box">
+    $$\text{RRF}(D) = \sum_{r \in \text{retrievers}} \frac{1}{k + \text{rank}_r(D)}, \qquad \text{default } k = 60$$
+  </div>
+
+  <p><strong>Why $k = 60$?</strong></p>
+  <ul>
+    <li>If $k$ were tiny (like $k = 1$), rank #1 gets $\frac{1}{2} = 0.50$ while rank #2 gets $\frac{1}{3} = 0.33$ — a huge jump that lets one noisy retriever dominate.</li>
+    <li>With $k = 60$ (the classic value from Cormack et al., 2009), rank #1 gets $\frac{1}{61} = 0.01639$, rank #2 gets $\frac{1}{62} = 0.01613$, and rank #3 gets $\frac{1}{63} = 0.01587$. Being high in <em>both</em> lists cleanly beats being #1 in one list and buried in the other.</li>
+  </ul>
+
+  <h2>Worked Example by Hand (4 Arabic/Indonesian Notes)</h2>
+  <p>
+    Let&rsquo;s trace every single number on a tiny 4-note corpus ($N = 4$) for the query:
+    <code>Q = ["k-t-b", "tempat", "menulis"]</code>
+    (a student looking for the Arabic root <code>k-t-b</code> combined with the Indonesian meaning &ldquo;place of writing&rdquo;).
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Doc</th>
+          <th>Text</th>
+          <th>Length $|D|$</th>
+          <th>Why it&rsquo;s interesting</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>D1</strong></td>
+          <td><code>catatan tempat belajar dan tempat menulis bahasa arab</code></td>
+          <td>$8$</td>
+          <td>Keyword trap: says &ldquo;tempat&rdquo; twice + &ldquo;menulis&rdquo;, but zero mention of root <code>k-t-b</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>D2</strong></td>
+          <td><code>root k-t-b pattern mafal turns k-t-b into maktab office desk</code></td>
+          <td>$10$</td>
+          <td><strong>True best note!</strong> Explains <code>k-t-b</code> + place pattern (<em>maktab</em> = desk/office), written in English.</td>
+        </tr>
+        <tr>
+          <td><strong>D3</strong></td>
+          <td><code>root k-t-b means writing book kitab writer katib</code></td>
+          <td>$8$</td>
+          <td>Right root (<code>k-t-b</code>), but about books/writers rather than the place pattern.</td>
+        </tr>
+        <tr>
+          <td><strong>D4</strong></td>
+          <td><code>root q-r-a means reading quran recitation</code></td>
+          <td>$6$</td>
+          <td>Different root entirely (<code>q-r-a</code>).</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    <strong>Step 1 — Average length &amp; IDF ($N = 4$, $k_1 = 1.5$, $b = 0.75$):</strong>
+    The average document length is $\text{avgdl} = (8 + 10 + 8 + 6) / 4 = \mathbf{8.0}$ words. Now compute $\text{IDF}$ for each query word:
+  </p>
+  <div class="math-box">
+    $$\begin{aligned}
+      \text{IDF}(\text{k-t-b}): &\quad \text{df} = 2 \;\Rightarrow\; \ln\!\left(1 + \frac{4 - 2 + 0.5}{2 + 0.5}\right) = \ln(1 + 1.0) = \mathbf{0.6931} \\[8pt]
+      \text{IDF}(\text{tempat}): &\quad \text{df} = 1 \;\Rightarrow\; \ln\!\left(1 + \frac{4 - 1 + 0.5}{1 + 0.5}\right) = \ln(1 + 2.3333) = \mathbf{1.2040} \\[8pt]
+      \text{IDF}(\text{menulis}): &\quad \text{df} = 1 \;\Rightarrow\; \ln\!\left(1 + \frac{4 - 1 + 0.5}{1 + 0.5}\right) = \ln(1 + 2.3333) = \mathbf{1.2040}
+    \end{aligned}$$
+  </div>
+
+  <p><strong>Step 2 — BM25 scores for all 4 documents:</strong></p>
+  <div class="math-box">
+    $$\begin{aligned}
+      \text{D1 } (|D|=8): &\quad \text{tempat } (\text{tf}=2):\; 1.2040 \cdot \frac{2 \cdot 2.5}{2 + 1.5(1.0)} = 1.7200 \\
+                          &\quad \text{menulis } (\text{tf}=1):\; 1.2040 \cdot \frac{1 \cdot 2.5}{1 + 1.5(1.0)} = 1.2040 \\
+                          &\quad \text{Total} = 1.7200 + 1.2040 = \mathbf{2.924} \quad (\text{BM25 \#1}) \\[8pt]
+      \text{D2 } (|D|=10): &\quad \text{len factor} = 1 - 0.75 + 0.75 \cdot \frac{10}{8} = 1.1875 \\
+                           &\quad \text{k-t-b } (\text{tf}=2):\; 0.6931 \cdot \frac{2 \cdot 2.5}{2 + 1.5(1.1875)} = \frac{3.4657}{3.7813} = \mathbf{0.917} \quad (\text{BM25 \#2}) \\[8pt]
+      \text{D3 } (|D|=8): &\quad \text{k-t-b } (\text{tf}=1):\; 0.6931 \cdot \frac{1 \cdot 2.5}{1 + 1.5(1.0)} = \mathbf{0.693} \quad (\text{BM25 \#3}) \\[8pt]
+      \text{D4 } (|D|=6): &\quad \text{no query words} \;\Rightarrow\; \mathbf{0.000} \quad (\text{BM25 \#4})
+    \end{aligned}$$
+  </div>
+  <p>
+    Notice what happened! BM25 picked <strong>D1</strong> as #1 because it matched the two rare Indonesian words, even though D1 never mentions root <code>k-t-b</code>.
+  </p>
+
+  <p>
+    <strong>Step 3 — Dense Cosine Similarity:</strong> Suppose a tiny 3-number embedding space measures <code>[writing/k-t-b, place/pattern, reading/q-r-a]</code>. Our query vector is $\mathbf{q} = [0.6,\; 0.8,\; 0.0]$ (length $\|\mathbf{q}\|_2 = \sqrt{0.36 + 0.64} = 1.0$).
+  </p>
+  <div class="math-box">
+    $$\begin{aligned}
+      \text{D1 } \mathbf{d}_1 = [0.2, 0.6, 0.5]: &\quad \frac{0.6(0.2) + 0.8(0.6) + 0}{1.0 \cdot 0.8062} = \frac{0.60}{0.8062} = \mathbf{0.744} \quad (\text{Cos \#3}) \\[6pt]
+      \text{D2 } \mathbf{d}_2 = [0.7, 0.7, 0.1]: &\quad \frac{0.6(0.7) + 0.8(0.7) + 0}{1.0 \cdot 0.9950} = \frac{0.98}{0.9950} = \mathbf{0.985} \quad (\text{Cos \#1}) \\[6pt]
+      \text{D3 } \mathbf{d}_3 = [0.8, 0.5, 0.1]: &\quad \frac{0.6(0.8) + 0.8(0.5) + 0}{1.0 \cdot 0.9487} = \frac{0.88}{0.9487} = \mathbf{0.928} \quad (\text{Cos \#2}) \\[6pt]
+      \text{D4 } \mathbf{d}_4 = [0.1, 0.0, 0.9]: &\quad \frac{0.6(0.1) + 0 + 0}{1.0 \cdot 0.9055} = \frac{0.06}{0.9055} = \mathbf{0.066} \quad (\text{Cos \#4})
+    \end{aligned}$$
+  </div>
+
+  <p>
+    <strong>Step 4 — Merge with RRF ($k = 60$) vs. Naive Addition:</strong>
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Doc</th>
+          <th>BM25 (Rank)</th>
+          <th>Cosine (Rank)</th>
+          <th>Naive Sum (Broken!)</th>
+          <th>RRF Score ($k=60$)</th>
+          <th>Final RRF Rank</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>D2</strong></td>
+          <td>$0.917$ (<strong>#2</strong>)</td>
+          <td>$0.985$ (<strong>#1</strong>)</td>
+          <td>$1.902$ (#2)</td>
+          <td>$\frac{1}{62} + \frac{1}{61} = \mathbf{0.03252}$</td>
+          <td><span class="badge">#1 Winner</span></td>
+        </tr>
+        <tr>
+          <td><strong>D1</strong></td>
+          <td>$2.924$ (<strong>#1</strong>)</td>
+          <td>$0.744$ (<strong>#3</strong>)</td>
+          <td>$3.668$ (#1 &mdash; wrong!)</td>
+          <td>$\frac{1}{61} + \frac{1}{63} = 0.03227$</td>
+          <td>#2</td>
+        </tr>
+        <tr>
+          <td><strong>D3</strong></td>
+          <td>$0.693$ (<strong>#3</strong>)</td>
+          <td>$0.928$ (<strong>#2</strong>)</td>
+          <td>$1.621$ (#3)</td>
+          <td>$\frac{1}{63} + \frac{1}{62} = 0.03200$</td>
+          <td>#3</td>
+        </tr>
+        <tr>
+          <td><strong>D4</strong></td>
+          <td>$0.000$ (<strong>#4</strong>)</td>
+          <td>$0.066$ (<strong>#4</strong>)</td>
+          <td>$0.066$ (#4)</td>
+          <td>$\frac{1}{64} + \frac{1}{64} = 0.03125$</td>
+          <td>#4</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Look at the &ldquo;Naive Sum&rdquo; column: adding raw numbers let D1&rsquo;s big BM25 score ($2.924$) crush D2&rsquo;s near-perfect cosine match ($0.985$). RRF ignored the mismatched scales and cleanly promoted <strong>D2</strong> to #1!
+  </p>
+
+  <h2>The Numbers That Matter</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Setting</th>
+          <th>Typical Value</th>
+          <th>What It Controls</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>BM25 $k_1$</strong></td>
+          <td>$1.2 \text{ to } 2.0$ (default $1.5$)</td>
+          <td>How fast repeated words saturate. Bigger $k_1$ rewards repeating a word more; $k_1 = 0$ turns counts into pure yes/no ($1$ or $0$).</td>
+        </tr>
+        <tr>
+          <td><strong>BM25 $b$</strong></td>
+          <td>$0.75$</td>
+          <td>How hard long documents get penalized. $b = 1.0$ = full length penalty; $b = 0.0$ = no length penalty (handy when all chunks are already the same length).</td>
+        </tr>
+        <tr>
+          <td><strong>RRF constant $k$</strong></td>
+          <td>$60$</td>
+          <td>Smooths rank differences so one retriever&rsquo;s #1 doesn&rsquo;t overpower consensus across both lists. Almost never needs tuning.</td>
+        </tr>
+        <tr>
+          <td><strong>Candidate pool size</strong></td>
+          <td>Top $20\text{--}50$ per lane</td>
+          <td>Pull more candidates from each lane before running RRF, then hand only the top $3\text{--}5$ fused chunks to the LLM (or a cross-encoder reranker).</td>
+        </tr>
+        <tr>
+          <td><strong>Embedding dim $d$</strong></td>
+          <td>$384 \text{ to } 1{,}536$</td>
+          <td>Size of each dense vector. Small multilingual models (e.g., <code>multilingual-e5-small</code> or <code>bge-m3</code>) run fast on CPU and handle AR/ID/EN well.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Common Mistakes</h2>
+  <ul>
+    <li>
+      <strong>Adding raw BM25 and cosine scores together.</strong>
+      <em>Symptom:</em> Hybrid search behaves almost identically to BM25 alone.
+      <em>Cause:</em> BM25 ranges from $0$ to $20+$, while cosine sits in $[-1, 1]$.
+      <em>Fix:</em> Merge rankings with RRF (or min-max normalize scores carefully before weighting).
+    </li>
+    <li>
+      <strong>Using 0-based ranks in RRF or mixing them up.</strong>
+      <em>Symptom:</em> Small test mismatches against reference implementations.
+      <em>Cause:</em> Python&rsquo;s <code>enumerate(ranking)</code> starts at $0$, while the standard formula uses 1-based ranks ($1, 2, 3, \dots$).
+      <em>Fix:</em> Always write <code>enumerate(ranking, start=1)</code>.
+    </li>
+    <li>
+      <strong>Forgetting the $+1$ inside $\text{IDF}$ on a small corpus.</strong>
+      <em>Symptom:</em> Negative BM25 scores!
+      <em>Cause:</em> In the older Robertson&ndash;Sp&auml;rck Jones formula $\ln\frac{N - \text{df} + 0.5}{\text{df} + 0.5}$, any word in more than half the documents makes the fraction $&lt; 1$, so $\ln$ turns negative.
+      <em>Fix:</em> Use the Lucene / BM25+ smoothed form $\ln\!\left(1 + \frac{N - \text{df} + 0.5}{\text{df} + 0.5}\right)$, which is always $\ge 0$.
+    </li>
+    <li>
+      <strong>Dividing by zero during cosine normalization.</strong>
+      <em>Symptom:</em> <code>NaN</code> similarity scores on empty chunks or zero vectors.
+      <em>Cause:</em> $\|\mathbf{v}\|_2 = 0$.
+      <em>Fix:</em> Clamp the denominator with <code>np.maximum(norms, 1e-12)</code>.
+    </li>
+    <li>
+      <strong>Skipping text normalization before BM25 (especially for Arabic).</strong>
+      <em>Symptom:</em> Searching <code>كتب</code> misses <code>كَتَبَ</code> (same letters, with vowel marks).
+      <em>Cause:</em> BM25 matches exact strings byte-for-byte.
+      <em>Fix:</em> Lowercase Latin text and strip Arabic diacritics (<em>tashkeel</em>) plus unify <em>alef/hamza</em> variants consistently on both index and query text.
+    </li>
+  </ul>
+
+  <h2>Where It Shows Up Today</h2>
+  <ul>
+    <li><strong>Production search platforms:</strong> Azure AI Search, Elasticsearch, OpenSearch, Qdrant, and Weaviate all ship built-in <strong>BM25 + Dense Vector + RRF</strong> as their recommended default hybrid mode.</li>
+    <li><strong>Your <code>arabic-srs-mcp</code> flagship project:</strong> Powers <code>search_grammar_notes(query)</code> so students can search by exact 3-letter Arabic roots (<code>k-t-b</code>, <code>s-j-d</code>) <em>and</em> Indonesian/English descriptions (&ldquo;pola tempat&rdquo;, &ldquo;place of writing&rdquo;) in one query.</li>
+    <li><strong>Drill 8 (Spaced Repetition):</strong> You will implement BM25, L2-normalized cosine similarity, and RRF from scratch in Python/NumPy—the exact functions in the minimal code below.</li>
+  </ul>
+
+  <h2>Minimal Code (Verified on Our 4-Doc Example)</h2>
+  <p>
+    Pure Python + NumPy, zero external search libraries. Every number printed below matches our hand calculations to 3+ decimal places.
+  </p>
+
+  <pre><code>import math
+import numpy as np
+
+docs = [
+    ("D1", "catatan tempat belajar dan tempat menulis bahasa arab"),
+    ("D2", "root k-t-b pattern mafal turns k-t-b into maktab office desk"),
+    ("D3", "root k-t-b means writing book kitab writer katib"),
+    ("D4", "root q-r-a means reading quran recitation"),
+]
+doc_ids = [d_id for d_id, _ in docs]
+corpus = [text.lower().split() for _, text in docs]
+
+
+def bm25_scores(corpus, query_tokens, k1=1.5, b=0.75):
+    N = len(corpus)
+    avgdl = sum(len(doc) for doc in corpus) / N
+    scores = np.zeros(N, dtype=np.float64)
+    for term in query_tokens:
+        df = sum(1 for doc in corpus if term in doc)
+        if df == 0:
+            continue
+        idf = math.log(1.0 + (N - df + 0.5) / (df + 0.5))
+        for i, doc in enumerate(corpus):
+            tf = doc.count(term)
+            if tf == 0:
+                continue
+            dl = len(doc)
+            denom = tf + k1 * (1.0 - b + b * dl / avgdl)
+            scores[i] += idf * (tf * (k1 + 1.0)) / denom
+    return scores
+
+
+def cosine_scores(doc_vecs, query_vec, eps=1e-12):
+    doc_norms = np.linalg.norm(doc_vecs, axis=1, keepdims=True)
+    q_norm = np.linalg.norm(query_vec)
+    doc_unit = doc_vecs / np.maximum(doc_norms, eps)
+    q_unit = query_vec / max(q_norm, eps)
+    return doc_unit @ q_unit
+
+
+def rrf_fuse(ranked_lists, k=60):
+    fused = {}
+    for ranking in ranked_lists:
+        for rank, doc_id in enumerate(ranking, start=1):
+            fused[doc_id] = fused.get(doc_id, 0.0) + 1.0 / (k + rank)
+    return sorted(fused.items(), key=lambda x: -x[1])
+
+
+query = ["k-t-b", "tempat", "menulis"]
+q_vec = np.array([0.6, 0.8, 0.0])
+doc_vecs = np.array([
+    [0.2, 0.6, 0.5],  # D1
+    [0.7, 0.7, 0.1],  # D2
+    [0.8, 0.5, 0.1],  # D3
+    [0.1, 0.0, 0.9],  # D4
+])
+
+b_scores = bm25_scores(corpus, query)
+c_scores = cosine_scores(doc_vecs, q_vec)
+
+bm25_rank = [doc_ids[i] for i in np.argsort(-b_scores)]
+cos_rank  = [doc_ids[i] for i in np.argsort(-c_scores)]
+hybrid    = rrf_fuse([bm25_rank, cos_rank], k=60)
+
+print("BM25 scores:  ", dict(zip(doc_ids, b_scores.round(3))))
+print("Cosine scores:", dict(zip(doc_ids, c_scores.round(3))))
+print("BM25 rank:    ", bm25_rank)
+print("Cosine rank:  ", cos_rank)
+print("RRF hybrid:   ", [(d, round(s, 5)) for d, s in hybrid])</code></pre>
+
+  <p><strong>Expected output:</strong></p>
+  <pre><code>BM25 scores:   {'D1': 2.924, 'D2': 0.917, 'D3': 0.693, 'D4': 0.0}
+Cosine scores: {'D1': 0.744, 'D2': 0.985, 'D3': 0.928, 'D4': 0.066}
+BM25 rank:     ['D1', 'D2', 'D3', 'D4']
+Cosine rank:   ['D2', 'D3', 'D1', 'D4']
+RRF hybrid:    [('D2', 0.03252), ('D1', 0.03227), ('D3', 0.032), ('D4', 0.03125)]</code></pre>
+
+  <div class="callout warn">
+    <div class="callout-title">What people forget</div>
+    <p style="margin: 0;">
+      In production, you do <em>not</em> have to pass every document in the database into <code>rrf_fuse</code>. Each retriever returns only its top $M$ hits (for example, top $20$). If a document appears in BM25&rsquo;s top $20$ but not in Cosine&rsquo;s top $20$, RRF simply adds $0$ from Cosine—it still works cleanly with partial lists!
+    </p>
+  </div>
+
+  <h2>Homework (About 15 Minutes)</h2>
+  <ol>
+    <li>
+      <strong>TF saturation ceiling:</strong> Suppose a document has average length ($|D| = \text{avgdl}$) and $k_1 = 1.5$. Compute the BM25 TF factor $\frac{\text{tf} \cdot (k_1 + 1)}{\text{tf} + k_1}$ for $\text{tf} = 1, 3, 10$, and $100$. What is the hard ceiling it can never cross?
+    </li>
+    <li>
+      <strong>Why L2 normalization matters:</strong> Let $\mathbf{q} = [1, 0]$, $\mathbf{d}_{\text{short}} = [0.8, 0.2]$, and $\mathbf{d}_{\text{long}} = [2.0, 2.0]$. Which document wins under raw <em>dot product</em>? Which document wins under <em>cosine similarity</em>? Why?
+    </li>
+    <li>
+      <strong>Why $k = 60$ beats $k = 1$ in RRF:</strong> Compare <strong>Doc A</strong> (BM25 #1, Cosine #4) against <strong>Doc B</strong> (BM25 #2, Cosine #2). Compute both RRF scores with $k = 1$ and again with $k = 60$. Which document wins in each case?
+    </li>
+  </ol>
+
+  <details>
+    <summary>Click to reveal homework answers</summary>
+    <ol>
+      <li>
+        <strong>TF saturation:</strong>
+        <ul>
+          <li>$\text{tf} = 1$: $\frac{1 \times 2.5}{1 + 1.5} = \mathbf{1.0000}$</li>
+          <li>$\text{tf} = 3$: $\frac{3 \times 2.5}{3 + 1.5} = \mathbf{1.6667}$</li>
+          <li>$\text{tf} = 10$: $\frac{10 \times 2.5}{10 + 1.5} = \mathbf{2.1739}$</li>
+          <li>$\text{tf} = 100$: $\frac{100 \times 2.5}{100 + 1.5} = \mathbf{2.4631}$</li>
+        </ul>
+        <strong>Hard ceiling:</strong> $k_1 + 1 = \mathbf{2.5}$. As $\text{tf} \to \infty$, $\frac{\text{tf}}{\text{tf} + k_1} \to 1$, so the score flattens out below $2.5$.
+      </li>
+      <li>
+        <strong>Dot product vs. Cosine:</strong>
+        <ul>
+          <li><strong>Raw dot product:</strong> $\mathbf{q} \cdot \mathbf{d}_{\text{short}} = 0.800$, while $\mathbf{q} \cdot \mathbf{d}_{\text{long}} = \mathbf{2.000}$ ($\mathbf{d}_{\text{long}}$ wins just because its numbers are bigger).</li>
+          <li><strong>Cosine similarity:</strong> $\cos(\mathbf{q}, \mathbf{d}_{\text{short}}) = \frac{0.8}{\sqrt{0.68}} = \mathbf{0.9701}$, while $\cos(\mathbf{q}, \mathbf{d}_{\text{long}}) = \frac{2.0}{\sqrt{8}} = 0.7071$ ($\mathbf{d}_{\text{short}}$ wins because its <em>angle</em> is much closer to $\mathbf{q}$!).</li>
+        </ul>
+      </li>
+      <li>
+        <strong>RRF $k = 1$ vs. $k = 60$:</strong>
+        <ul>
+          <li><strong>At $k = 1$:</strong> Doc A $= \frac{1}{2} + \frac{1}{5} = \mathbf{0.70000}$ vs. Doc B $= \frac{1}{3} + \frac{1}{3} = 0.66667$ $\rightarrow$ <strong>Doc A wins</strong> (small $k$ over-rewards a single #1 spot).</li>
+          <li><strong>At $k = 60$:</strong> Doc A $= \frac{1}{61} + \frac{1}{64} = 0.03202$ vs. Doc B $= \frac{1}{62} + \frac{1}{62} = \mathbf{0.03226}$ $\rightarrow$ <strong>Doc B wins</strong> ($k = 60$ rewards strong consensus across both search lanes).</li>
+        </ul>
+      </li>
+    </ol>
+  </details>
+
+  <h2>Flashcards (Anki Ready)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Front</th>
+          <th>Back</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Why use Hybrid RAG instead of pure dense vector search?</td>
+          <td>Dense embeddings capture meaning and translations well, but can blur exact IDs, codes, or rare roots (like <code>k-t-b</code>). Pairing dense search with BM25 covers both exact matches and paraphrases.</td>
+        </tr>
+        <tr>
+          <td>What do $k_1$ and $b$ control in BM25?</td>
+          <td>$k_1$ (default $1.5$) controls TF saturation (repeating a word hits a ceiling of $k_1 + 1$). $b$ (default $0.75$) controls document length normalization against $\text{avgdl}$.</td>
+        </tr>
+        <tr>
+          <td>Why add $1 +$ inside BM25&rsquo;s $\text{IDF}$ formula?</td>
+          <td>So $\text{IDF} = \ln\!\left(1 + \frac{N - \text{df} + 0.5}{\text{df} + 0.5}\right)$ stays non-negative even if a word appears in more than half the documents.</td>
+        </tr>
+        <tr>
+          <td>How does cosine similarity differ from a raw dot product?</td>
+          <td>Cosine divides the dot product by $\|\mathbf{q}\|_2 \|\mathbf{d}\|_2$, comparing only vector direction in $[-1, 1]$ so longer vectors don&rsquo;t unfairly win.</td>
+        </tr>
+        <tr>
+          <td>Why can&rsquo;t you simply add raw BM25 and cosine scores?</td>
+          <td>Their scales don&rsquo;t match: BM25 is unbounded ($0$ to $20+$) while cosine is bounded in $[-1, 1]$, so BM25 would dominate the sum.</td>
+        </tr>
+        <tr>
+          <td>Write the Reciprocal Rank Fusion (RRF) formula and its default $k$.</td>
+          <td>$\text{RRF}(D) = \sum_{r} \frac{1}{k + \text{rank}_r(D)}$ with 1-based ranks and default $k = 60$.</td>
+        </tr>
+        <tr>
+          <td>What changes if you shrink RRF&rsquo;s $k$ from $60$ down to $1$?</td>
+          <td>A single #1 ranking gets a huge jump over #2, letting one noisy retriever dominate instead of rewarding consensus across lists.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+</body>
+</html>

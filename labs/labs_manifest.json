@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "repository": "https://github.com/fandayp/llm-fundamentals",
   "labs": [
     {
@@ -357,6 +357,144 @@
         "symbol": "StaticKVCache, gqa_cached_attention, sample_next_token",
         "code": "# [Hand-Coded — Core Implementation]\nimport torch\nimport torch.nn.functional as F\n\n\nclass StaticKVCache:\n    def __init__(self, B, H_kv, max_seq_len, d_k, dtype=torch.float32):\n        # 1. Pre-allocate fixed K/V buffers and initialize sequence cursor\n        self.k_cache = torch.zeros(B, H_kv, max_seq_len, d_k, dtype=dtype)\n        self.v_cache = torch.zeros(B, H_kv, max_seq_len, d_k, dtype=dtype)\n        self.pos = 0\n\n    def update(self, k_new, v_new):\n        # 2. Write incoming (B, H_kv, T, d_k) slice in-place and advance cursor\n        B, H_kv, T, d_k = k_new.shape\n        self.k_cache[:, :, self.pos:self.pos + T, :] = k_new\n        self.v_cache[:, :, self.pos:self.pos + T, :] = v_new\n        self.pos += T\n\n        return self.k_cache[:, :, :self.pos, :], self.v_cache[:, :, :self.pos, :]\n\n\ndef gqa_cached_attention(q, k_new, v_new, cache):\n    _, H_q, T_q, _ = q.shape\n    _, H_kv, _, _ = k_new.shape\n\n    # 1. Append new K/V into static cache and expand KV heads to match H_q\n    k, v = cache.update(k_new, v_new)\n    k = k.repeat_interleave(H_q // H_kv, dim=1)\n    v = v.repeat_interleave(H_q // H_kv, dim=1)\n\n    # 2. Dispatch mode-aware SDPA: single-token decode, full prefill, or chunked prefill\n    T_k = k.shape[2]\n    if T_q == 1:\n        out = F.scaled_dot_product_attention(q, k, v, is_causal=False)\n    elif T_q == T_k:\n        out = F.scaled_dot_product_attention(q, k, v, is_causal=True)\n    else:\n        mask = torch.ones(T_q, T_k, dtype=torch.bool, device=q.device).tril(diagonal=T_k - T_q)\n        out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)\n\n    return out\n\n\ndef sample_next_token(logits, temperature=1.0, top_k=None, top_p=None):\n    # 1. Greedy shortcut when temperature == 0.0 (avoids division by zero)\n    if temperature == 0.0:\n        return logits.argmax().item()\n\n    # 2. Scale logits by temperature (clones/creates a fresh tensor so caller's logits stay untouched)\n    logits = logits / temperature\n\n    # 3. Optional Top-k filtering: mask values strictly below the k-th largest logit\n    if top_k is not None:\n        thresh = torch.topk(logits, top_k).values[-1]\n        mask = logits < thresh\n        logits = logits.masked_fill(mask, float(\"-inf\"))\n\n    # 4. Optional Top-p (nucleus) filtering with right-shift to retain the threshold-crossing token\n    if top_p is not None:\n        sorted_logits, sorted_idx = torch.sort(logits, descending=True)\n        cum_probs = torch.cumsum(F.softmax(sorted_logits, dim=-1), dim=-1)\n        remove = cum_probs > top_p\n        remove[1:] = remove[:-1].clone()\n        remove[0] = False\n        sorted_logits = sorted_logits.masked_fill(remove, float(\"-inf\"))\n        logits = logits.scatter(0, sorted_idx, sorted_logits)\n\n    # 5. Convert filtered logits to probabilities and sample one token ID\n    probs = F.softmax(logits, dim=-1)\n    return torch.multinomial(probs, 1).item()"
       }
+    }
+  ],
+  "capstones": [
+    {
+      "id": "capstone-minillama-id-baseline",
+      "slug": "minillama-id-baseline",
+      "title": "Capstone 1: MiniLlama-ID — Character-Level Dense Baseline",
+      "short_title": "MiniLlama-ID Dense Baseline",
+      "stack": [
+        "PyTorch"
+      ],
+      "notebook_path": "labs/minillama_id_baseline.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/minillama_id_baseline.ipynb",
+      "colab_url": "https://colab.research.google.com/github/fandayp/llm-fundamentals/blob/main/labs/minillama_id_baseline.ipynb",
+      "verified_summary": "Trained 4-layer dense MiniLlama (749K params, d_model=128, d_ff=352, GQA 4Q/2KV) for 6,000 steps on Indonesian names (names_id_full.txt); validation CE dropped 3.432 -> 1.718 (pre-decay) -> 1.605 (-0.113 WSD cooldown gain) and KV-cached sampling generated novel Indonesian names.",
+      "metrics": {
+        "total_params": 749312,
+        "active_params": 749312,
+        "train_steps": 6000,
+        "val_ce_pre_decay": 1.718,
+        "val_ce_final": 1.605,
+        "train_ce_final": 1.588
+      },
+      "concepts": [
+        "Pre-Norm GQA Transformer",
+        "RMSNorm",
+        "SwiGLU",
+        "Weight Tying",
+        "WSD LR Schedule",
+        "Static KV Cache",
+        "Top-k & Top-p Sampling"
+      ],
+      "companion_notes": [
+        {
+          "id": "1.6",
+          "label": "Note 1.6 — The Transformer Block",
+          "path": "notes/1-6-the-transformer-block.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-6-the-transformer-block.html"
+        },
+        {
+          "id": "1.5",
+          "label": "Note 1.5 — Attention",
+          "path": "notes/1-5-attention.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-5-attention.html"
+        },
+        {
+          "id": "2.1",
+          "label": "Note 2.1 — Adam and AdamW",
+          "path": "notes/2-1-adam-and-adamw.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-1-adam-and-adamw.html"
+        },
+        {
+          "id": "2.4",
+          "label": "Note 2.4 — Learning-Rate Schedules",
+          "path": "notes/2-4-learning-rate-schedules.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-4-learning-rate-schedules.html"
+        },
+        {
+          "id": "2.5",
+          "label": "Note 2.5 — KV Cache and Quantization",
+          "path": "notes/2-5-kv-cache-and-quantization.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-5-kv-cache-and-quantization.html"
+        }
+      ],
+      "diagrams": [
+        "labs/assets/minillama_id/baseline_vs_moe_training.png"
+      ],
+      "code_preview_symbols": [
+        "MiniLlama"
+      ],
+      "code_preview": "class MiniLlama(nn.Module):\n    \"\"\"Decoder-only language model with weight-tied token embeddings and output head.\"\"\"\n\n    def __init__(self,\n                 vocab_size,\n                 max_seq_len,\n                 d,\n                 hidden,\n                 n_layers,\n                 n_q_heads,\n                 n_kv_heads,\n                 eps=1e-5):\n        super().__init__()\n\n        self.tok_emb = nn.Embedding(vocab_size, d)\n        self.pos_emb = nn.Embedding(max_seq_len, d)\n        self.blocks = nn.ModuleList([\n            TransformerBlock(d, hidden, n_q_heads, n_kv_heads, eps)\n            for _ in range(n_layers)\n        ])\n        self.norm_f = RMSNorm(eps)\n        self.lm_head = nn.Linear(d, vocab_size, bias=False)\n\n        # Tie input token embedding and output projection weights\n        self.lm_head.weight = self.tok_emb.weight\n        nn.init.normal_(self.tok_emb.weight, mean=0.0, std=0.02)\n        nn.init.normal_(self.pos_emb.weight, mean=0.0, std=0.02)\n\n    def forward(self, x, caches=None, start_pos=0):\n        B, T = x.shape\n\n        assert start_pos + T <= self.pos_emb.num_embeddings, \"start_pos + T cant be > max_seq_len\"\n\n        # Compute absolute position indices starting at start_pos (nonzero during KV-cached decode)\n        pos_i = torch.arange(start_pos, start_pos + T, device=x.device)\n        h = self.tok_emb(x) + self.pos_emb(pos_i)\n\n        for i, block in enumerate(self.blocks):\n            cache=None if caches is None else caches[i]\n            h = block(h, cache)\n\n        h = self.norm_f(h)\n        logits = self.lm_head(h)\n\n        return logits"
+    },
+    {
+      "id": "capstone-minillama-id-moe",
+      "slug": "minillama-id-moe",
+      "title": "Capstone 2: MiniLlama-ID MoE — Iso-FLOPs Sparse Top-2 MoE",
+      "short_title": "MiniLlama-ID Sparse Top-2 MoE",
+      "stack": [
+        "PyTorch"
+      ],
+      "notebook_path": "labs/minillama_id_moe.ipynb",
+      "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/labs/minillama_id_moe.ipynb",
+      "colab_url": "https://colab.research.google.com/github/fandayp/llm-fundamentals/blob/main/labs/minillama_id_moe.ipynb",
+      "verified_summary": "Trained 4-layer, 4-expert Top-2 MiniLlamaMoE (1.29M total / 751K active params, iso-FLOPs with dense d_ff=352) for 6,000 steps; beat dense baseline (1.601 vs. 1.605 val CE), rescued Layer 2 imbalance from 9562.75x -> 1.24x (val_bal = 1.010), and revealed emergent vowel/consonant/word-start specialization.",
+      "metrics": {
+        "total_params": 1292032,
+        "active_params": 751360,
+        "n_experts": 4,
+        "top_k": 2,
+        "train_steps": 6000,
+        "val_ce_pre_decay": 1.709,
+        "val_ce_final": 1.601,
+        "train_ce_final": 1.582,
+        "val_bal_final": 1.01,
+        "final_imbalance_range": "1.24x-1.45x"
+      },
+      "concepts": [
+        "Top-2 Sparse MoE",
+        "Iso-FLOPs Expert Scaling",
+        "Pad-Masked Switch Balance Loss",
+        "GQA + Static KV Cache",
+        "WSD LR Schedule",
+        "Router X-Ray Specialization"
+      ],
+      "companion_notes": [
+        {
+          "id": "2.6",
+          "label": "Note 2.6 — Mixture of Experts (MoE)",
+          "path": "notes/2-6-mixture-of-experts.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-6-mixture-of-experts.html"
+        },
+        {
+          "id": "1.6",
+          "label": "Note 1.6 — The Transformer Block",
+          "path": "notes/1-6-the-transformer-block.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/1-6-the-transformer-block.html"
+        },
+        {
+          "id": "2.4",
+          "label": "Note 2.4 — Learning-Rate Schedules",
+          "path": "notes/2-4-learning-rate-schedules.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-4-learning-rate-schedules.html"
+        },
+        {
+          "id": "2.5",
+          "label": "Note 2.5 — KV Cache and Quantization",
+          "path": "notes/2-5-kv-cache-and-quantization.html",
+          "github_url": "https://github.com/fandayp/llm-fundamentals/blob/main/notes/2-5-kv-cache-and-quantization.html"
+        }
+      ],
+      "diagrams": [
+        "labs/assets/minillama_id/baseline_vs_moe_training.png",
+        "labs/assets/minillama_id/moe_router_xray_heatmap.png"
+      ],
+      "code_preview_symbols": [
+        "TopKMoE"
+      ],
+      "code_preview": "class TopKMoE(nn.Module):\n    \"\"\"Sparse Top-k Mixture-of-Experts layer with Switch auxiliary load-balancing loss.\"\"\"\n\n    def __init__(self, d, hidden, n_experts=4, k=2):\n        super().__init__()\n\n        self.n_experts = n_experts\n        self.k = k\n        self.router = nn.Linear(d, n_experts, bias=False)\n        self.experts = nn.ModuleList([\n            SwiGLU(d, hidden)\n            for _ in range(n_experts)\n        ])\n\n    def forward(self, x, token_mask=None):\n        B, T, d = x.shape\n\n        # Flatten batch and sequence dimensions to route tokens independently\n        x = x.reshape(-1, d)\n        N, d = x.shape\n\n        # Compute router probabilities and select top-k experts per token\n        probs = F.softmax(self.router(x), dim=-1)\n        weights, top_indices = torch.topk(probs, k=self.k, dim=-1)\n\n        # Renormalize selected top-k gate weights to sum to 1 per token\n        weights = weights / weights.sum(dim=-1, keepdim=True)\n\n        # Dispatch routed tokens to each expert and accumulate weighted outputs\n        y = torch.zeros_like(x)\n        for i, expert in enumerate(self.experts):\n            tok_i, expert_i = (top_indices==i).nonzero(as_tuple=True)\n            if tok_i.numel() > 0:\n                w = weights[tok_i, expert_i].view(-1, 1)\n                out = expert(x[tok_i])\n                y.index_add_(0, tok_i, out * w)\n\n        y = y.reshape(B, T, d)\n\n        # Exclude <PAD> tokens from the Switch load-balancing loss when token_mask is provided\n        if token_mask is not None:\n            p_valid = probs[token_mask]\n            top_indices_valid = top_indices[token_mask]\n        else:\n            p_valid = probs\n            top_indices_valid = top_indices\n\n        # Switch Transformer balance loss: E * sum(f_e * P_e), minimized at 1.0 under uniform load\n        exp_counts = torch.bincount(top_indices_valid.reshape(-1), minlength=self.n_experts)\n        fe = exp_counts / top_indices_valid.numel()\n        pe = p_valid.mean(dim=0)\n\n        loss = self.n_experts * (fe * pe).sum()\n\n        # Store detached routing decisions for post-hoc expert load & X-ray inspection\n        self.last_top_i = top_indices.detach().reshape(B, T, self.k)\n        self.last_weights = weights.detach().reshape(B, T, self.k)\n\n        return y, loss"
     }
   ],
   "note_to_labs": {

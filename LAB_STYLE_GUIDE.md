@@ -10,7 +10,7 @@ Every lab notebook follows the same ordered section hierarchy:
 
 | Order | Heading | Purpose |
 | :--- | :--- | :--- |
-| 0 | `# Lab N: <Topic Name>` | Single H1 title, 1–2 sentence objective, **Stack** pill (`NumPy`/`PyTorch`), **Verifies** links to `../notes/*.html`, 1-line **Verified** takeaway, concept tags, and the **Authorship & Learning Workflow** callout. |
+| 0 | `# Lab N: <Topic Name>` | Single H1 title, 1–2 sentence objective, a 4-bullet metadata list (`- **Stack:**`, `- **Verifies:**`, `- **Concepts covered:**`, `- **Verified:**` so lines never collapse into one paragraph), and the **Authorship & Learning Workflow** callout. |
 | 1 | `## 1. Intuition & Mathematical Formulation` | Core equations (display LaTeX), tensor shape annotations, and intuition behind each term. |
 | 2 | `## 2. Conceptual Diagrams` | Static visual diagrams stored in `labs/assets/lab<N>/` with alt text and captions grounding tensor shapes and data flow. |
 | 3 | `## 3. Core Implementation` | Hand-coded core algorithm(s) isolated in dedicated code cell(s) with docstrings and inline shape comments. |

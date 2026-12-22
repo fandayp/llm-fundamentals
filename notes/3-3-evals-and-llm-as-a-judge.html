@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3.3 Evals &amp; LLM-as-a-Judge — Concept Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+  <style>
+    :root {
+      --bg: #faf6f0;
+      --surface: #fffdf9;
+      --surface-alt: #f3ece1;
+      --border: #e5dacb;
+      --text: #2c221c;
+      --muted: #625246;
+      --accent: #4f6d52;
+      --accent-deep: #3d5640;
+      --accent-soft: #ecf2eb;
+      --accent-border: #c6d6c4;
+      --warn-bg: #fbf4e2;
+      --warn-border: #c58b2a;
+      --danger-bg: #faebeb;
+      --danger-border: #b84a4a;
+      --code-bg: #201a16;
+      --code-text: #f4eee6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.65;
+      color: var(--text);
+      background: var(--bg);
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 5rem;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    header {
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 1.25rem;
+      margin-bottom: 2rem;
+    }
+    .kicker {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      margin-bottom: 0.35rem;
+    }
+    h1, h2 {
+      font-family: "Lora", Georgia, Cambria, "Times New Roman", serif;
+      font-weight: 500;
+      color: var(--text);
+    }
+    h1 {
+      font-size: 2rem;
+      line-height: 1.2;
+      margin: 0 0 0.5rem;
+    }
+    .meta {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .meta strong { color: var(--text); }
+    h2 {
+      font-size: 1.35rem;
+      margin-top: 2.5rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border);
+    }
+    h3 {
+      font-size: 1.08rem;
+      margin-top: 1.5rem;
+      margin-bottom: 0.5rem;
+      color: var(--text);
+    }
+    p { margin: 0 0 1rem; }
+    ul, ol { margin: 0 0 1.25rem; padding-left: 1.4rem; }
+    li { margin-bottom: 0.45rem; }
+    a { color: var(--accent-deep); }
+    .callout {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      padding: 1rem 1.25rem;
+      border-radius: 0 8px 8px 0;
+      margin: 1.5rem 0;
+    }
+    .callout strong { color: var(--accent); }
+    .callout.warn {
+      background: var(--warn-bg);
+      border-left-color: var(--warn-border);
+    }
+    .callout.warn strong { color: #8a5d14; }
+    .callout.danger {
+      background: var(--danger-bg);
+      border-left-color: var(--danger-border);
+    }
+    .callout.danger strong { color: #8c2d2d; }
+    .callout-title {
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      color: var(--text);
+    }
+    .math-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      margin: 1.25rem 0;
+      overflow-x: auto;
+    }
+    figure, .figure {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin: 1.5rem 0;
+      text-align: center;
+    }
+    figure svg, .figure svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    figcaption, .figure figcaption {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 0.5rem;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1.25rem 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.5rem 0;
+      font-size: 0.93rem;
+    }
+    .table-wrap table {
+      margin: 0;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-weight: 600;
+      color: var(--text);
+    }
+    tr:nth-child(even) td {
+      background: #f8f3eb;
+    }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 1.1rem 1.25rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      margin: 1.25rem 0;
+    }
+    code {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+    }
+    p code, li code, td code {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      color: var(--text);
+    }
+    pre code {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: inherit;
+    }
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1.1rem;
+      margin: 1rem 0;
+    }
+    summary {
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--accent);
+    }
+    details[open] summary {
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent-deep);
+      border: 1px solid var(--accent-border);
+    }
+    .badge-red {
+      display: inline-block;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--danger-bg);
+      color: #8c2d2d;
+      border: 1px solid #e6c5c5;
+    }
+    .note-nav {
+      margin-bottom: 1.5rem;
+    }
+    .note-nav a {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .note-nav a:hover {
+      color: var(--text);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    .ai-disclaimer {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 6px 6px 0;
+      padding: 0.75rem 1rem;
+      margin: 0 0 1.75rem;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    .ai-disclaimer strong {
+      color: var(--text);
+    }
+    .related-labs {
+      margin-top: 3rem;
+      padding: 1.15rem 1.35rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+    }
+    .related-labs-title {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      margin: 0 0 0.75rem;
+    }
+    .related-labs ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .related-labs li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      padding: 0.5rem 0;
+      margin: 0;
+      border-top: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+    .related-labs li:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+    .related-labs li:last-child {
+      padding-bottom: 0;
+    }
+    .related-labs-links {
+      display: inline-flex;
+      gap: 0.5rem;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+    }
+    .related-labs-links a {
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .related-labs-links a:hover {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent-deep);
+    }
+  </style>
+</head>
+<body>
+<main>
+
+  <nav class="note-nav"><a href="../#study-log">&larr; Back to Study Log</a></nav>
+  <header>
+    <div class="kicker">Level 3 &middot; Retrieval, Agents &amp; Evaluation</div>
+    <h1>3.3 Evals &amp; LLM-as-a-Judge</h1>
+    <div class="meta">
+      <strong>Builds on:</strong> 3.1 Hybrid RAG &amp; 3.2 Tool Calling, MCP &amp; Guardrails &nbsp;&middot;&nbsp;
+      <strong>Pairs with:</strong> <code>arabic-srs-mcp</code> (<code>evals/</code> &amp; <code>pytest</code> CI) &nbsp;&middot;&nbsp;
+      <strong>Next:</strong> 4.1 Fine-Tuning &amp; Preference Tuning (SFT, RLHF, DPO)
+    </div>
+  </header>
+  <div class="ai-disclaimer" role="note">
+    <strong>Disclaimer:</strong> These study notes are AI-generated to guide my learning. Core concepts, math, and benchmarks are verified separately through from-scratch code implementations.
+  </div>
+
+
+  <p>
+    Normal software is easy to test: <code>add(2, 3)</code> always returns <code>5</code>. An AI app is messy. Ask an LLM to explain the Arabic root <code>k-t-b</code> twice and it writes two different paragraphs—both might be great, or one might quietly invent a fake Quranic verse!
+  </p>
+  <p>
+    <strong>Evals</strong> (evaluations) are your automated grading system for AI apps. Instead of testing 3 prompts by hand and guessing &ldquo;looks good to me&rdquo; (<em>vibe checking</em>), you run a fixed <strong>golden test set</strong> every time you edit a prompt, change RAG, or swap models. Fast <strong>Python code graders</strong> check every black-and-white rule first, and a calibrated <strong>LLM-as-a-Judge</strong> grades only the open-ended qualities that code cannot check.
+  </p>
+
+  <h2>Key Terms</h2>
+  <ul>
+    <li><strong>Golden dataset (eval set):</strong> A fixed, hand-checked set of test inputs plus expected facts (start with $30\text{--}100$ real cases). Keep it locked so you can compare v1 against v2 fairly.</li>
+    <li><strong>Deterministic (code-based) grader:</strong> Plain Python assertions—exact verse match, Pydantic JSON schema check, tool-name match, or Word Error Rate. Free, under $1\text{ ms}$, and $100\%$ repeatable.</li>
+    <li><strong>LLM-as-a-Judge:</strong> Using a strong LLM with a strict scoring checklist (usually binary <code>PASS</code>/<code>FAIL</code>) to grade subjective qualities like mnemonic clarity or faithfulness to notes.</li>
+    <li><strong>Faithfulness (groundedness):</strong> Whether every claim in the answer is backed by the retrieved notes or tool outputs, with zero made-up extras.</li>
+    <li><strong>WER (Word Error Rate):</strong> How many words a speech-to-text model (like <code>faster-whisper</code>) swapped, dropped, or inserted compared to the true transcript. Lower is better ($0\%$ = perfect).</li>
+    <li><strong>Cohen&rsquo;s Kappa ($\kappa$):</strong> A score from $-1$ to $+1$ measuring how well your LLM judge agrees with a human grader <em>after subtracting lucky random guesses</em>.</li>
+    <li><strong>Position bias &amp; verbosity bias:</strong> Common LLM-judge bugs where the judge quietly favors whichever answer appears first (&ldquo;Option A&rdquo;) or whichever answer is longer, even when it is worse.</li>
+    <li><strong>Component isolation:</strong> Testing each piece separately (for example, ASR audio $\to$ text vs. clean text $\to$ LLM) so you know <em>which</em> box actually broke.</li>
+    <li><strong>Data contamination:</strong> Accidentally leaking golden eval questions into your fine-tuning dataset, which makes test scores look artificially high while real-world quality stays weak.</li>
+  </ul>
+
+  <h2>The Big Picture: The 3-Tier Eval Pyramid</h2>
+  <p>
+    Beginners often reach for an LLM judge for <em>everything</em>. That is slow, expensive, and noisy. Production AI teams flip it upside down: let deterministic Python code do the heavy lifting, and save the LLM judge for what truly needs reading comprehension.
+  </p>
+
+  <figure>
+    <svg viewBox="0 0 760 265" width="760" height="265" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three-tier evaluation pyramid diagram">
+      <!-- Top Tier: Human Error Analysis -->
+      <polygon points="380,18 286,86 474,86" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+      <text x="380" y="57" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">Tier 3: Human</text>
+      <text x="380" y="74" text-anchor="middle" font-size="11" fill="#78350f">Spot-check &amp; calibrate</text>
+
+      <!-- Middle Tier: LLM-as-a-Judge -->
+      <polygon points="274,94 486,94 562,166 198,166" fill="#eff6ff" stroke="#2563eb" stroke-width="2" />
+      <text x="380" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">Tier 2: Calibrated LLM-as-a-Judge</text>
+      <text x="380" y="142" text-anchor="middle" font-size="11.5" fill="#1e3a8a">Binary PASS/FAIL rubrics (clarity, faithfulness)</text>
+      <text x="380" y="158" text-anchor="middle" font-size="11" fill="#374151">Checked vs. human labels with Cohen's kappa</text>
+
+      <!-- Bottom Tier: Deterministic Code Graders -->
+      <polygon points="186,174 574,174 656,248 104,248" fill="#f0fdf4" stroke="#16a34a" stroke-width="2" />
+      <text x="380" y="200" text-anchor="middle" font-size="13.5" font-weight="700" fill="#15803d">Tier 1: Deterministic Python Graders (First &amp; Widest!)</text>
+      <text x="380" y="220" text-anchor="middle" font-size="11.5" fill="#166534">Pydantic schema &middot; Exact SQLite root/ayah check &middot; Tool-call match &middot; ASR WER</text>
+      <text x="380" y="238" text-anchor="middle" font-size="11" fill="#374151">$0 cost &middot; &lt;1 ms &middot; Hard pytest CI gate on every commit</text>
+
+      <!-- Left side annotations -->
+      <text x="16" y="64" font-size="11" font-weight="700" fill="#92400e">20-30 rows/wk</text>
+      <text x="16" y="78" font-size="10.5" fill="#6b7280">Finds NEW bugs</text>
+
+      <text x="16" y="132" font-size="11" font-weight="700" fill="#1d4ed8">Per PR / Release</text>
+      <text x="16" y="146" font-size="10.5" fill="#6b7280">Grades soft text</text>
+
+      <text x="16" y="212" font-size="11" font-weight="700" fill="#15803d">Every commit</text>
+      <text x="16" y="226" font-size="10.5" fill="#6b7280">Zero-hallucination</text>
+    </svg>
+    <figcaption>The 3-tier eval pyramid: run deterministic Python assertions on every commit, use a calibrated binary LLM judge for soft text quality, and do small human spot-checks to discover new failure modes.</figcaption>
+  </figure>
+
+  <div class="callout">
+    <div class="callout-title">Explain it to a friend</div>
+    <p style="margin: 0;">
+      &ldquo;Think of grading a university exam. Multiple-choice answers and exact spelling go through a scantron machine in one second—zero mistakes (that&rsquo;s <strong>deterministic code</strong>). Short essays get graded by a teaching assistant following a strict 3-checkbox rubric (that&rsquo;s <strong>LLM-as-a-Judge</strong>). And before trusting the TA, the professor grades 20 papers by hand and checks if the TA actually agrees—making sure the TA isn&rsquo;t just giving full marks to everyone (that&rsquo;s <strong>Cohen&rsquo;s Kappa</strong>).&rdquo;
+    </p>
+  </div>
+
+  <h2>How It Works</h2>
+
+  <h3>Part 1: Deterministic Metrics (WER, Precision &amp; Recall)</h3>
+  <p>
+    Before touching an LLM judge, measure everything you can compute with exact math:
+  </p>
+
+  <div class="math-box">
+    $$\begin{aligned}
+      \text{WER} &= \frac{S + D + I}{N_{\text{ref}}} \\[10pt]
+      \text{Precision} &= \frac{\text{TP}}{\text{TP} + \text{FP}}, \qquad
+      \text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}
+    \end{aligned}$$
+  </div>
+
+  <p><strong>Line by line:</strong></p>
+  <ul>
+    <li><strong>WER (Word Error Rate):</strong> Compare a spoken transcript against the true reference sentence of length $N_{\text{ref}}$ words. Count the minimum word edits needed: <strong>$S$</strong> substitutions (wrong word), <strong>$D$</strong> deletions (missing word), and <strong>$I$</strong> insertions (extra word). If $1$ word out of $4$ is swapped, $\text{WER} = \frac{1}{4} = 25\%$.</li>
+    <li><strong>Precision &amp; Recall (for bug-catching graders):</strong> Treat a real failure as the &ldquo;positive&rdquo; case you want to catch.
+      <ul>
+        <li><strong>Precision:</strong> Out of all answers your grader flagged as broken, how many were <em>actually</em> broken? (High precision = few false alarms.)</li>
+        <li><strong>Recall:</strong> Out of all truly broken answers, how many did your grader catch? (High recall = few bugs slipping into production.)</li>
+      </ul>
+    </li>
+  </ul>
+
+  <h3>Part 2: Calibrating an LLM Judge with Cohen&rsquo;s Kappa ($\kappa$)</h3>
+  <p>
+    <strong>Why raw percent agreement lies:</strong> Suppose your app already passes $80\%$ of the time ($16$ <code>PASS</code>, $4$ <code>FAIL</code> out of $20$). A completely broken, lazy judge that blindly prints <code>PASS</code> on every single example gets <strong>$80\%$ raw agreement</strong> with you—even though it caught <strong>zero</strong> real bugs!
+  </p>
+  <p>
+    <strong>Cohen&rsquo;s Kappa ($\kappa$)</strong> fixes that trick by comparing your judge&rsquo;s observed agreement ($p_o$) against the agreement it would get purely by chance ($p_e$):
+  </p>
+
+  <div class="math-box">
+    $$\begin{aligned}
+      p_o &= \frac{\text{TP} + \text{TN}}{N} \\[8pt]
+      p_e &= p_{\text{H,pass}}\, p_{\text{J,pass}} + p_{\text{H,fail}}\, p_{\text{J,fail}} \\[8pt]
+      \kappa &= \frac{p_o - p_e}{1 - p_e}
+    \end{aligned}$$
+  </div>
+
+  <p><strong>Line by line:</strong></p>
+  <ul>
+    <li><strong>$p_o$ (observed agreement):</strong> The fraction of cards where the human and the LLM judge gave the exact same label (both <code>PASS</code> or both <code>FAIL</code>).</li>
+    <li><strong>$p_e$ (chance agreement):</strong> How often they would agree by luck if both kept their same <code>PASS</code>/<code>FAIL</code> rates but guessed randomly.</li>
+    <li><strong>$p_o - p_e$ (numerator):</strong> How much <em>better than luck</em> the judge actually did. For the lazy rubber-stamp judge, $p_o = p_e = 0.80$, so the numerator is $0 \implies \kappa = \mathbf{0.00}$!</li>
+    <li><strong>$1 - p_e$ (denominator):</strong> The maximum possible room for improvement above chance, rescaling $\kappa$ so perfect agreement always equals $+1.00$.</li>
+  </ul>
+
+  <figure>
+    <svg viewBox="0 0 680 215" width="680" height="215" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Raw agreement versus Cohen's Kappa comparison">
+      <!-- Title -->
+      <text x="340" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Same Imbalanced Test Set (16 PASS, 4 FAIL): Raw Agreement vs. Cohen's Kappa</text>
+
+      <!-- Left Panel: Lazy Judge -->
+      <rect x="24" y="38" width="296" height="160" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8" />
+      <text x="172" y="62" text-anchor="middle" font-size="12.5" font-weight="700" fill="#991b1b">Judge 1: Lazy Rubber-Stamp</text>
+      <text x="172" y="80" text-anchor="middle" font-size="11" fill="#4b5563">Blindly says PASS on all 20 cards (0/4 bugs caught)</text>
+
+      <!-- Bar 1: Raw Agreement 80% -->
+      <text x="40" y="109" font-size="11" font-weight="700" fill="#374151">Raw Agreement</text>
+      <rect x="142" y="97" width="150" height="16" rx="4" fill="#e5e7eb" />
+      <rect x="142" y="97" width="120" height="16" rx="4" fill="#f59e0b" />
+      <text x="268" y="109" font-size="11" font-weight="700" fill="#92400e">80%</text>
+
+      <!-- Bar 2: Kappa 0.00 -->
+      <text x="40" y="143" font-size="11" font-weight="700" fill="#374151">Cohen's Kappa</text>
+      <rect x="142" y="131" width="150" height="16" rx="4" fill="#e5e7eb" />
+      <rect x="142" y="131" width="4" height="16" rx="2" fill="#dc2626" />
+      <text x="154" y="143" font-size="11" font-weight="700" fill="#991b1b">0.00 (Exposed as useless!)</text>
+
+      <text x="172" y="178" text-anchor="middle" font-size="11" fill="#7f1d1d">Raw % looks "pretty good" — Kappa catches the lie.</text>
+
+      <!-- Right Panel: Calibrated Judge -->
+      <rect x="360" y="38" width="296" height="160" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8" />
+      <text x="508" y="62" text-anchor="middle" font-size="12.5" font-weight="700" fill="#15803d">Judge 2: Calibrated Binary Rubric</text>
+      <text x="508" y="80" text-anchor="middle" font-size="11" fill="#4b5563">15 TP, 3 TN, 1 FP, 1 FN (catches 3/4 real bugs)</text>
+
+      <!-- Bar 1: Raw Agreement 90% -->
+      <text x="376" y="109" font-size="11" font-weight="700" fill="#374151">Raw Agreement</text>
+      <rect x="478" y="97" width="150" height="16" rx="4" fill="#e5e7eb" />
+      <rect x="478" y="97" width="135" height="16" rx="4" fill="#3b82f6" />
+      <text x="618" y="109" font-size="11" font-weight="700" fill="#1d4ed8">90%</text>
+
+      <!-- Bar 2: Kappa 0.69 -->
+      <text x="376" y="143" font-size="11" font-weight="700" fill="#374151">Cohen's Kappa</text>
+      <rect x="478" y="131" width="150" height="16" rx="4" fill="#e5e7eb" />
+      <rect x="478" y="131" width="103" height="16" rx="4" fill="#16a34a" />
+      <text x="588" y="143" font-size="11" font-weight="700" fill="#15803d">0.69 (Solid!)</text>
+
+      <text x="508" y="178" text-anchor="middle" font-size="11" fill="#166534">Real agreement far above random chance.</text>
+    </svg>
+    <figcaption>Why Cohen&rsquo;s $\kappa$ beats raw accuracy on imbalanced eval sets: a lazy judge scores $80\%$ raw agreement with $\kappa = 0.00$, while a real calibrated judge separates cleanly at $\kappa = 0.69$.</figcaption>
+  </figure>
+
+  <h3>Part 3: Three Simple Rules to Debias an LLM Judge</h3>
+  <ol>
+    <li><strong>Use binary <code>PASS/FAIL</code> criteria, not 1&ndash;5 scales:</strong> Humans barely agree on whether an explanation is a &ldquo;3&rdquo; or a &ldquo;4&rdquo;, so an LLM judge won&rsquo;t either. Split quality into clear yes/no checkboxes (e.g., <em>&ldquo;Does the Indonesian mnemonic mention the root meaning &lsquo;writing&rsquo; without contradicting the SQLite card?&rdquo;</em>).</li>
+    <li><strong>Swap A/B order for pairwise comparisons:</strong> When comparing Model A vs. Model B side-by-side, run the judge twice—once with <code>(A, B)</code> and once with <code>(B, A)</code>. Only crown a winner if the same model wins in <em>both</em> positions; otherwise record a <code>TIE</code>.</li>
+    <li><strong>Use a different model family + temperature $0.0$ + quote-before-verdict:</strong> Avoid letting Model X grade Model X (self-preference bias). Force JSON output where the judge writes a short <code>evidence</code> quote <em>before</em> its <code>pass: true/false</code> field—just like showing your work before circling the final answer.</li>
+  </ol>
+
+  <h2>Worked Examples by Hand</h2>
+
+  <h3>Worked Example A: Computing Cohen&rsquo;s $\kappa$ on 20 Study Cards</h3>
+  <p>
+    You hand-label $N = 20$ generated Arabic study cards: <strong>$16$ are good (<code>PASS</code>)</strong> and <strong>$4$ are bad (<code>FAIL</code>)</strong>. Let&rsquo;s grade two LLM judges against your labels:
+  </p>
+
+  <div class="math-box">
+    $$\begin{aligned}
+      \textbf{Judge 1 (Lazy — says PASS on all 20):} &\quad \text{TP}=16,\; \text{TN}=0,\; \text{FP}=4,\; \text{FN}=0 \\
+        &\quad p_o = \frac{16 + 0}{20} = 0.80 \\
+        &\quad p_e = \frac{16}{20}\cdot\frac{20}{20} + \frac{4}{20}\cdot\frac{0}{20} = 0.80 + 0 = 0.80 \\
+        &\quad \kappa = \frac{0.80 - 0.80}{1 - 0.80} = \mathbf{0.0000} \quad (\text{reject judge!}) \\[10pt]
+      \textbf{Judge 2 (Calibrated Binary Rubric):} &\quad \text{TP}=15,\; \text{TN}=3,\; \text{FP}=1,\; \text{FN}=1 \\
+        &\quad p_o = \frac{15 + 3}{20} = 0.90 \\
+        &\quad p_e = \left(\frac{16}{20}\cdot\frac{16}{20}\right) + \left(\frac{4}{20}\cdot\frac{4}{20}\right) = 0.64 + 0.04 = 0.68 \\
+        &\quad \kappa = \frac{0.90 - 0.68}{1 - 0.68} = \frac{0.22}{0.32} = \mathbf{0.6875} \quad (\text{ready for use!})
+    \end{aligned}$$
+  </div>
+
+  <p>
+    Notice also Judge 2&rsquo;s bug-catching Precision and Recall (treating <code>FAIL</code> as the bug we want to catch): it caught $3$ of the $4$ real bugs ($\text{Recall} = 3/4 = \mathbf{75\%}$) and had $1$ false alarm out of $4$ flags ($\text{Precision} = 3/4 = \mathbf{75\%}$).
+  </p>
+
+  <h3>Worked Example B: Isolating ASR vs. LLM Errors (Voice Pipeline)</h3>
+  <p>
+    Suppose you run $10$ spoken Arabic queries through <code>faster-whisper</code> $\to$ your MCP agent, and end-to-end accuracy is only <strong>$70\%$ ($7/10$)</strong>. Should you rewrite your LLM prompt? First run the <strong>exact same $10$ queries</strong> using clean ground-truth text (skipping ASR):
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Test Stage</th>
+          <th>Pass Rate</th>
+          <th>What It Tells You</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Audio $\to$ ASR $\to$ Agent (End-to-End)</strong></td>
+          <td>$7 / 10$ ($70\%$)</td>
+          <td>$3$ total failures experienced by the user.</td>
+        </tr>
+        <tr>
+          <td><strong>2. Clean Text $\to$ Agent (LLM + MCP Only)</strong></td>
+          <td>$9 / 10$ ($90\%$)</td>
+          <td>Only $1$ failure is actually an LLM/RAG bug!</td>
+        </tr>
+        <tr>
+          <td><strong>3. Audio $\to$ ASR Only (Exact Normalized Text)</strong></td>
+          <td>$8 / 10$ ($80\%$)</td>
+          <td>$2$ of the $3$ failures happened because ASR misheard a word (e.g., <code>العالمين</code> $\to$ <code>المسلمين</code>, $\text{WER} = \frac{1}{4} = 25\%$).</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    Without component isolation, you might waste an entire weekend tweaking prompts when $2/3$ of your failures actually belonged to audio preprocessing or ASR normalization!
+  </p>
+
+  <h2>The Numbers That Matter</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Metric / Setting</th>
+          <th>Target / Rule of Thumb</th>
+          <th>Why It Matters</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Starter golden eval set</strong></td>
+          <td>$30 \text{ to } 100$ diverse cases</td>
+          <td>Small enough to hand-label in one afternoon; big enough to catch regressions reliably.</td>
+        </tr>
+        <tr>
+          <td><strong>Cohen&rsquo;s Kappa ($\kappa$)</strong></td>
+          <td>$&lt; 0.40$ broken &middot; $0.60\text{--}0.80$ good &middot; $&gt; 0.80$ strong</td>
+          <td>Never trust an LLM judge in CI until you measure $\kappa \ge 0.60$ against your own labels.</td>
+        </tr>
+        <tr>
+          <td><strong>Judge temperature</strong></td>
+          <td>$T = 0.0$</td>
+          <td>Makes judge verdicts as repeatable as possible across runs.</td>
+        </tr>
+        <tr>
+          <td><strong>Deterministic-first share</strong></td>
+          <td>$\ge 70\%$ of checks in plain Python</td>
+          <td>Keeps CI fast, cheap, and immune to judge drift.</td>
+        </tr>
+        <tr>
+          <td><strong>Hard CI gates (<code>arabic-srs-mcp</code>)</strong></td>
+          <td>$0.0\%$ hallucinated roots/ayahs &middot; $\ge 95\%$ valid Pydantic JSON</td>
+          <td>Non-negotiable safety floor enforced automatically by <code>pytest</code> on every push.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Common Mistakes</h2>
+  <ul>
+    <li>
+      <strong>Vibe checking instead of keeping a locked golden set.</strong>
+      <em>Symptom:</em> Fixing prompt bug A quietly breaks prompt case B, and you never notice until a demo.
+      <em>Fix:</em> Every bug you discover by hand gets added permanently to <code>evals/datasets/golden.jsonl</code>.
+    </li>
+    <li>
+      <strong>Grading on a vague 1&ndash;5 scale.</strong>
+      <em>Symptom:</em> Judge scores bounce between 3 and 4 on identical runs, hiding real improvements.
+      <em>Fix:</em> Replace vague scales with crisp binary <code>PASS/FAIL</code> checklists.
+    </li>
+    <li>
+      <strong>Ignoring position bias or self-preference bias.</strong>
+      <em>Symptom:</em> In A/B tests, Model A always seems to win when placed first, or GPT-X prefers GPT-X&rsquo;s writing style over Claude/Qwen.
+      <em>Fix:</em> Always run position-swapped pairs <code>(A, B)</code> and <code>(B, A)</code>, and grade with an independent judge model.
+    </li>
+    <li>
+      <strong>Checking only raw accuracy on imbalanced sets.</strong>
+      <em>Symptom:</em> A rubber-stamp judge reports $90\%$ agreement while missing every subtle hallucination.
+      <em>Fix:</em> Always report <strong>Cohen&rsquo;s $\kappa$</strong> plus bug-catching <strong>Recall</strong> alongside raw agreement.
+    </li>
+    <li>
+      <strong>Contaminating your eval set during fine-tuning (bridge to Level 4!).</strong>
+      <em>Symptom:</em> Your fine-tuned <code>Qwen3-4B</code> jumps to $99\%$ on evals, then flops on brand-new user roots.
+      <em>Fix:</em> Keep <code>evals/datasets/</code> strictly separated from <code>training/</code> and run an automated exact/fuzzy overlap check before every QLoRA/GRPO run.
+    </li>
+  </ul>
+
+  <h2>Where It Shows Up Today</h2>
+  <ul>
+    <li><strong>Your <code>arabic-srs-mcp</code> flagship project:</strong>
+      <ul>
+        <li><code>evals/datasets/</code> stores your golden Arabic roots, verified Tanzil ayahs, EveryAyah audio clips, and indirect prompt-injection traps.</li>
+        <li><code>evals/evaluators/</code> runs Tier-1 deterministic graders (zero-hallucination verifier from Note 3.2, Pydantic schema validity, tool-call match, ASR WER) plus a Tier-2 calibrated binary LLM judge for Indonesian/English mnemonic clarity.</li>
+        <li><code>evals/test_eval_suite.py</code> + <code>.github/workflows/eval-ci.yml</code> turns those graders into a real <code>pytest</code> CI regression gate—and gives you clean apples-to-apples tables comparing Frontier API vs. base <code>Qwen3-4B</code> vs. your QLoRA/GRPO fine-tuned model in Level 4!</li>
+      </ul>
+    </li>
+    <li><strong>Production AI engineering:</strong> Modern teams treat eval suites just like unit tests—running deterministic checks on every commit in GitHub Actions and calibrated LLM judges before shipping prompt or model updates (via <code>pytest</code>, Promptfoo, Langfuse, or Braintrust).</li>
+  </ul>
+
+  <h2>Minimal Code (Runnable &amp; Verified)</h2>
+  <p>
+    Pure Python standard library—the three core math helpers behind your eval harness, matching every worked-example number above.
+  </p>
+
+  <pre><code>def word_error_rate(ref: str, hyp: str) -> float:
+    r, h = ref.split(), hyp.split()
+    dp = [[0] * (len(h) + 1) for _ in range(len(r) + 1)]
+    for i in range(len(r) + 1):
+        dp[i][0] = i
+    for j in range(len(h) + 1):
+        dp[0][j] = j
+    for i in range(1, len(r) + 1):
+        for j in range(1, len(h) + 1):
+            cost = 0 if r[i - 1] == h[j - 1] else 1
+            dp[i][j] = min(
+                dp[i - 1][j] + 1,        # deletion
+                dp[i][j - 1] + 1,        # insertion
+                dp[i - 1][j - 1] + cost, # substitution or match
+            )
+    return dp[len(r)][len(h)] / len(r) if r else 0.0
+
+
+def cohens_kappa(human: list[bool], judge: list[bool]) -> float:
+    n = len(human)
+    tp = sum(1 for h, j in zip(human, judge) if h and j)
+    tn = sum(1 for h, j in zip(human, judge) if not h and not j)
+    fp = sum(1 for h, j in zip(human, judge) if not h and j)
+    fn = sum(1 for h, j in zip(human, judge) if h and not j)
+    po = (tp + tn) / n
+    pe = ((tp + fn) / n) * ((tp + fp) / n) + ((tn + fp) / n) * ((tn + fn) / n)
+    return 0.0 if abs(1.0 - pe) < 1e-12 else (po - pe) / (1.0 - pe)
+
+
+def position_debiased_vote(vote_ab: str, vote_ba: str) -> str:
+    return vote_ab if vote_ab == vote_ba and vote_ab in ("A", "B") else "TIE"
+
+
+# 1. ASR Word Error Rate check (1 word wrong out of 4 -> 0.25)
+wer = word_error_rate("الحمد لله رب العالمين", "الحمد لله رب المسلمين")
+print(f"ASR WER: {wer:.2f}")
+
+# 2. Cohen's Kappa calibration on 20 golden cards (16 PASS, 4 FAIL)
+human = [True] * 16 + [False] * 4
+lazy_judge = [True] * 20
+good_judge = [True] * 15 + [False] * 1 + [True] * 1 + [False] * 3
+print(f"Lazy judge kappa: {cohens_kappa(human, lazy_judge):.4f}")
+print(f"Good judge kappa: {cohens_kappa(human, good_judge):.4f}")
+
+# 3. Pairwise position-swap check
+print("Consistent (A, A):", position_debiased_vote("A", "A"))
+print("Biased     (A, B):", position_debiased_vote("A", "B"))</code></pre>
+
+  <p><strong>Expected output:</strong></p>
+  <pre><code>ASR WER: 0.25
+Lazy judge kappa: 0.0000
+Good judge kappa: 0.6875
+Consistent (A, A): A
+Biased     (A, B): TIE</code></pre>
+
+  <div class="callout warn">
+    <div class="callout-title">What people forget</div>
+    <p style="margin: 0;">
+      <strong>Read your failures with your own eyes!</strong> A dashboard saying &ldquo;82% pass rate&rdquo; cannot tell you <em>why</em> the remaining $18\%$ failed. Spending 20 minutes reading 15 failed outputs almost always reveals one obvious pattern—like Uthmani dagger <em>alef</em> mismatch or missing Indonesian synonyms—that jumps your score more than a week of blind prompt tweaking.
+    </p>
+  </div>
+
+  <h2>Homework (About 15 Minutes)</h2>
+  <ol>
+    <li>
+      <strong>Compute Cohen&rsquo;s $\kappa$ by hand:</strong> On $20$ golden cards ($14$ human <code>PASS</code>, $6$ human <code>FAIL</code>), your binary LLM judge produces $\text{TP} = 13$, $\text{TN} = 5$, $\text{FP} = 1$, and $\text{FN} = 1$. Compute observed agreement $p_o$, chance agreement $p_e$, and Cohen&rsquo;s $\kappa$. Is this judge ready to use?
+    </li>
+    <li>
+      <strong>Compute WER by hand:</strong> The true reference transcript is <code>"root kitab means a book"</code> ($5$ words). The ASR outputs <code>"root katib means book"</code>. Identify each edit ($S$, $D$, $I$) and compute $\text{WER}$.
+    </li>
+    <li>
+      <strong>Fix a broken LLM-judge prompt:</strong> A teammate writes:
+      <code>"Rate how good this Arabic study card is from 1 to 10. Prefer thorough, detailed explanations."</code>
+      Name <strong>two</strong> flaws in this judge prompt and rewrite it as two crisp binary <code>PASS/FAIL</code> rubric checks.
+    </li>
+  </ol>
+
+  <details>
+    <summary>Click to reveal homework answers</summary>
+    <ol>
+      <li>
+        <strong>Cohen&rsquo;s $\kappa$:</strong>
+        <ul>
+          <li>$p_o = \frac{13 + 5}{20} = \frac{18}{20} = \mathbf{0.90}$</li>
+          <li>Human rates: $14/20 = 0.70$ <code>PASS</code>, $6/20 = 0.30$ <code>FAIL</code>. Judge rates: $(13 + 1)/20 = 0.70$ <code>PASS</code>, $(5 + 1)/20 = 0.30$ <code>FAIL</code>.</li>
+          <li>$p_e = (0.70 \times 0.70) + (0.30 \times 0.30) = 0.49 + 0.09 = \mathbf{0.58}$</li>
+          <li>$\kappa = \frac{0.90 - 0.58}{1 - 0.58} = \frac{0.32}{0.42} = \mathbf{0.7619}$ $\rightarrow$ <strong>Yes!</strong> Solid agreement ($0.60\text{--}0.80$), ready for your eval harness.</li>
+        </ul>
+      </li>
+      <li>
+        <strong>Word Error Rate:</strong> Comparing <code>root kitab means a book</code> vs. <code>root katib means book</code>: $1$ substitution (<code>kitab</code> $\to$ <code>katib</code>), $1$ deletion (missing <code>a</code>), $0$ insertions. Total edits $= 1 + 1 + 0 = 2$ out of $N_{\text{ref}} = 5$ words $\implies \text{WER} = \frac{2}{5} = \mathbf{0.40}$ ($40\%$).
+      </li>
+      <li>
+        <strong>Fixing the judge prompt:</strong>
+        <ul>
+          <li><strong>Two flaws:</strong> (1) Vague $1\text{--}10$ scale causes noisy, unrepeatable scores; (2) saying <em>&ldquo;prefer thorough, detailed explanations&rdquo;</em> actively bakes in <strong>verbosity bias</strong>, rewarding bloated answers over accurate ones.</li>
+          <li><strong>Cleaner binary checks:</strong>
+            (a) <code>grounded_pass</code>: <em>&ldquo;Every Arabic root, derived word, and meaning in the card matches the provided SQLite JSON with zero added facts (PASS/FAIL).&rdquo;</em>
+            (b) <code>clarity_pass</code>: <em>&ldquo;The Indonesian/English mnemonic clearly links the 3-letter root meaning to the target word in 1&ndash;3 sentences (PASS/FAIL).&rdquo;</em>
+          </li>
+        </ul>
+      </li>
+    </ol>
+  </details>
+
+  <h2>Flashcards (Anki Ready)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Front</th>
+          <th>Back</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>What is the 3-tier evaluation pyramid for AI apps?</td>
+          <td><strong>Tier 1 (widest):</strong> deterministic Python code graders (schema, exact match, WER). <strong>Tier 2:</strong> calibrated binary LLM-as-a-Judge for soft text quality. <strong>Tier 3:</strong> human spot-checks to discover new failure modes.</td>
+        </tr>
+        <tr>
+          <td>Why can raw percent agreement mislead you when calibrating an LLM judge?</td>
+          <td>On imbalanced data (e.g., $80\%$ <code>PASS</code>), a lazy judge that blindly outputs <code>PASS</code> everywhere scores $80\%$ raw agreement while catching $0\%$ of bugs.</td>
+        </tr>
+        <tr>
+          <td>Write the Cohen&rsquo;s Kappa ($\kappa$) formula and its healthy range.</td>
+          <td>$\kappa = \frac{p_o - p_e}{1 - p_e}$, where $p_o$ is observed agreement and $p_e$ is expected chance agreement. Target $\kappa \ge 0.60$ ($&gt; 0.80$ is strong; $0.00$ = no better than luck).</td>
+        </tr>
+        <tr>
+          <td>Why do binary <code>PASS/FAIL</code> rubrics beat 1&ndash;5 scales for LLM judges?</td>
+          <td>Binary checks produce much higher human-judge agreement ($\kappa$), lower variance, and actionable failure buckets you can actually fix.</td>
+        </tr>
+        <tr>
+          <td>How do you eliminate position bias in pairwise A/B LLM judging?</td>
+          <td>Run each pair twice—once as <code>(A, B)</code> and once swapped as <code>(B, A)</code>—and only award a win if the same model wins in both orders (otherwise mark <code>TIE</code>).</td>
+        </tr>
+        <tr>
+          <td>Write the Word Error Rate (WER) formula for ASR evaluation.</td>
+          <td>$\text{WER} = \frac{S + D + I}{N_{\text{ref}}}$ (substitutions + deletions + insertions divided by the number of reference words).</td>
+        </tr>
+        <tr>
+          <td>Why run both Audio $\to$ ASR $\to$ LLM and Clean Text $\to$ LLM in voice agent evals?</td>
+          <td>To isolate speech-recognition errors from LLM/RAG reasoning errors so you fix the component that actually failed.</td>
+        </tr>
+        <tr>
+          <td>What is eval data contamination and how do you prevent it?</td>
+          <td>When golden eval examples leak into your fine-tuning dataset, inflating test scores falsely. Prevent it with strict file separation and automated overlap checks before training.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+</body>
+</html>

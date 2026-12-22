@@ -1,6 +1,6 @@
 # llm-fundamentals
 
-A structured study log combining **from-scratch implementation labs** (Jupyter notebooks in `labs/`) with **companion concept notes** (standalone HTML pages in `notes/`).
+A structured study log combining **from-scratch implementation labs** and **end-to-end capstone models** (Jupyter notebooks in `labs/`) with **companion concept notes** (standalone HTML pages in `notes/`).
 
 > **Authorship & Transparency:** Core algorithm implementations inside each lab are hand-coded from scratch to verify the math and build intuition. Concept notes, lab self-check assertions, visualization helpers, and diagrams are AI-assisted and explicitly labeled per cell/page.
 
@@ -527,6 +527,151 @@ def sample_next_token(logits, temperature=1.0, top_k=None, top_p=None):
 
 ---
 
+## Capstone Projects: MiniLlama-ID
+
+End-to-end character-level language models trained for 6,000 steps on an Indonesian names corpus (`names_id_full.txt`), assembling the primitives verified in Labs 1–8 into a direct **iso-FLOPs Dense vs. Sparse Top-2 MoE** comparison.
+
+| Model | MLP Architecture | Total Params | Active Params / Token | Pre-Decay Val CE (Step 4800) | Final Val CE (Step 5999) | Balance / Routing Diagnostic | Notebook |
+| :--- | :--- | ---: | ---: | ---: | ---: | :--- | :--- |
+| **MiniLlama-ID Baseline** | Dense `SwiGLU` (`d_ff=352`) | 749,312 | 749,312 | 1.718 | 1.605 | `-0.113` WSD cooldown drop | [Open](labs/minillama_id_baseline.ipynb) |
+| **MiniLlama-ID MoE** | 4-Expert Top-2 `TopKMoE` (`hidden=176`) | 1,292,032 | 751,360 | 1.709 | **1.601** | `val_bal=1.010`, `1.24x–1.45x` load, emergent vowel/consonant/word-start specialization | [Open](labs/minillama_id_moe.ipynb) |
+
+![MiniLlama-ID Dense Baseline vs. Iso-FLOPs Top-2 MoE Training and Balance Recovery](labs/assets/minillama_id/baseline_vs_moe_training.png)
+
+![MiniLlama-ID MoE Validation-Batch Router X-Ray Specialization Heatmap](labs/assets/minillama_id/moe_router_xray_heatmap.png)
+
+### Capstone 1: MiniLlama-ID — Character-Level Dense Baseline
+`PyTorch` · **Verifies:** [Note 1.6 — The Transformer Block](notes/1-6-the-transformer-block.html) · [Note 1.5 — Attention](notes/1-5-attention.html) · [Note 2.1 — Adam and AdamW](notes/2-1-adam-and-adamw.html) · [Note 2.4 — Learning-Rate Schedules](notes/2-4-learning-rate-schedules.html) · [Note 2.5 — KV Cache and Quantization](notes/2-5-kv-cache-and-quantization.html) · [Open Notebook](labs/minillama_id_baseline.ipynb) · [Colab](https://colab.research.google.com/github/fandayp/llm-fundamentals/blob/main/labs/minillama_id_baseline.ipynb)
+
+**Verified:** Trained 4-layer dense `MiniLlama` (749K params, `d_model=128`, `d_ff=352`, GQA `4Q/2KV`) for 6,000 steps on `names_id_full.txt`; validation CE dropped `3.432` → `1.718` (pre-decay) → `1.605` (`-0.113` WSD cooldown gain) and KV-cached sampling generated novel Indonesian names.
+
+<details>
+<summary>Preview Hand-Coded Implementation (<code>MiniLlama</code>)</summary>
+
+```python
+class MiniLlama(nn.Module):
+    """Decoder-only language model with weight-tied token embeddings and output head."""
+
+    def __init__(self,
+                 vocab_size,
+                 max_seq_len,
+                 d,
+                 hidden,
+                 n_layers,
+                 n_q_heads,
+                 n_kv_heads,
+                 eps=1e-5):
+        super().__init__()
+
+        self.tok_emb = nn.Embedding(vocab_size, d)
+        self.pos_emb = nn.Embedding(max_seq_len, d)
+        self.blocks = nn.ModuleList([
+            TransformerBlock(d, hidden, n_q_heads, n_kv_heads, eps)
+            for _ in range(n_layers)
+        ])
+        self.norm_f = RMSNorm(eps)
+        self.lm_head = nn.Linear(d, vocab_size, bias=False)
+
+        # Tie input token embedding and output projection weights
+        self.lm_head.weight = self.tok_emb.weight
+        nn.init.normal_(self.tok_emb.weight, mean=0.0, std=0.02)
+        nn.init.normal_(self.pos_emb.weight, mean=0.0, std=0.02)
+
+    def forward(self, x, caches=None, start_pos=0):
+        B, T = x.shape
+
+        assert start_pos + T <= self.pos_emb.num_embeddings, "start_pos + T cant be > max_seq_len"
+
+        # Compute absolute position indices starting at start_pos (nonzero during KV-cached decode)
+        pos_i = torch.arange(start_pos, start_pos + T, device=x.device)
+        h = self.tok_emb(x) + self.pos_emb(pos_i)
+
+        for i, block in enumerate(self.blocks):
+            cache=None if caches is None else caches[i]
+            h = block(h, cache)
+
+        h = self.norm_f(h)
+        logits = self.lm_head(h)
+
+        return logits
+```
+
+</details>
+
+### Capstone 2: MiniLlama-ID MoE — Iso-FLOPs Sparse Top-2 MoE
+`PyTorch` · **Verifies:** [Note 2.6 — Mixture of Experts (MoE)](notes/2-6-mixture-of-experts.html) · [Note 1.6 — The Transformer Block](notes/1-6-the-transformer-block.html) · [Note 2.4 — Learning-Rate Schedules](notes/2-4-learning-rate-schedules.html) · [Note 2.5 — KV Cache and Quantization](notes/2-5-kv-cache-and-quantization.html) · [Open Notebook](labs/minillama_id_moe.ipynb) · [Colab](https://colab.research.google.com/github/fandayp/llm-fundamentals/blob/main/labs/minillama_id_moe.ipynb)
+
+**Verified:** Trained 4-layer, 4-expert Top-2 `MiniLlamaMoE` (1.29M total / 751K active params) for 6,000 steps; beat dense baseline (`1.601` vs. `1.605` val CE), rescued Layer 2 imbalance from `9562.75x` → `1.24x` (`val_bal = 1.010`), and revealed emergent vowel/consonant/word-start specialization.
+
+<details>
+<summary>Preview Hand-Coded Implementation (<code>TopKMoE</code>)</summary>
+
+```python
+class TopKMoE(nn.Module):
+    """Sparse Top-k Mixture-of-Experts layer with Switch auxiliary load-balancing loss."""
+
+    def __init__(self, d, hidden, n_experts=4, k=2):
+        super().__init__()
+
+        self.n_experts = n_experts
+        self.k = k
+        self.router = nn.Linear(d, n_experts, bias=False)
+        self.experts = nn.ModuleList([
+            SwiGLU(d, hidden)
+            for _ in range(n_experts)
+        ])
+
+    def forward(self, x, token_mask=None):
+        B, T, d = x.shape
+
+        # Flatten batch and sequence dimensions to route tokens independently
+        x = x.reshape(-1, d)
+        N, d = x.shape
+
+        # Compute router probabilities and select top-k experts per token
+        probs = F.softmax(self.router(x), dim=-1)
+        weights, top_indices = torch.topk(probs, k=self.k, dim=-1)
+
+        # Renormalize selected top-k gate weights to sum to 1 per token
+        weights = weights / weights.sum(dim=-1, keepdim=True)
+
+        # Dispatch routed tokens to each expert and accumulate weighted outputs
+        y = torch.zeros_like(x)
+        for i, expert in enumerate(self.experts):
+            tok_i, expert_i = (top_indices==i).nonzero(as_tuple=True)
+            if tok_i.numel() > 0:
+                w = weights[tok_i, expert_i].view(-1, 1)
+                out = expert(x[tok_i])
+                y.index_add_(0, tok_i, out * w)
+
+        y = y.reshape(B, T, d)
+
+        # Exclude <PAD> tokens from the Switch load-balancing loss when token_mask is provided
+        if token_mask is not None:
+            p_valid = probs[token_mask]
+            top_indices_valid = top_indices[token_mask]
+        else:
+            p_valid = probs
+            top_indices_valid = top_indices
+
+        # Switch Transformer balance loss: E * sum(f_e * P_e), minimized at 1.0 under uniform load
+        exp_counts = torch.bincount(top_indices_valid.reshape(-1), minlength=self.n_experts)
+        fe = exp_counts / top_indices_valid.numel()
+        pe = p_valid.mean(dim=0)
+
+        loss = self.n_experts * (fe * pe).sum()
+
+        # Store detached routing decisions for post-hoc expert load & X-ray inspection
+        self.last_top_i = top_indices.detach().reshape(B, T, self.k)
+        self.last_weights = weights.detach().reshape(B, T, self.k)
+
+        return y, loss
+```
+
+</details>
+
+---
+
 ## Companion Concept Notes
 
 ### Module 1: Foundations
@@ -551,7 +696,15 @@ def sample_next_token(logits, temperature=1.0, top_k=None, top_p=None):
 | 2.3 | [Scaling Laws](notes/2-3-scaling-laws.html) | — |
 | 2.4 | [Learning-Rate Schedules](notes/2-4-learning-rate-schedules.html) | [Lab 5](labs/Lab5_Custom_AdamW_WSD_LR_Schedule.ipynb) |
 | 2.5 | [KV Cache and Quantization](notes/2-5-kv-cache-and-quantization.html) | [Lab 7](labs/Lab7_KV_Cache_INT4_Quantizer.ipynb), [Lab 8](labs/Lab8_Inference_Engine_GQA_Sampler.ipynb) |
-| 2.6 | [Mixture of Experts (MoE)](notes/2-6-mixture-of-experts.html) | [Lab 6](labs/Lab6_Top2_MoE_Router.ipynb) |
+| 2.6 | [Mixture of Experts (MoE)](notes/2-6-mixture-of-experts.html) | [Lab 6](labs/Lab6_Top2_MoE_Router.ipynb), [MiniLlama-ID MoE](labs/minillama_id_moe.ipynb) |
+
+### Module 3: Retrieval, Agents & Evaluation
+
+| Chapter | Concept Note | Verified By |
+| :--- | :--- | :--- |
+| 3.1 | [Hybrid RAG: BM25, Cosine Similarity & RRF](notes/3-1-hybrid-rag.html) | — |
+| 3.2 | [Tool Calling, MCP (SDK v2) & Zero-Hallucination Guardrails](notes/3-2-tool-calling-mcp-guardrails.html) | — |
+| 3.3 | [Evals & LLM-as-a-Judge](notes/3-3-evals-and-llm-as-a-judge.html) | — |
 
 ---
 

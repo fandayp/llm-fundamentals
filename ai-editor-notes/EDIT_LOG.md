@@ -48,10 +48,12 @@ Before editing any lab in this repository:
 | Lab 5 | `labs/Lab5_Custom_AdamW_WSD_LR_Schedule.ipynb` | `lab5/adamw_wsd_pipeline.webp` | Renumbered from Lab 4, polished (cells 1–5), 0 pronouns | Committed (ready to push) |
 | Lab 6 | `labs/Lab6_Top2_MoE_Router.ipynb` | `lab6/topk_moe_routing.webp` | Renumbered from Lab 5, polished (cells 1–4), 0 pronouns | Committed (ready to push) |
 | Lab 7 | `labs/Lab7_KV_Cache_INT4_Quantizer.ipynb` | `lab7/kv_cache_int4_pipeline.webp` | Polished, executed (cells 1–4), visually verified, 0 pronouns | Committed (ready to push) |
-| Lab 8 | `labs/Lab8_Inference_Engine_GQA_Sampler.ipynb` | `lab8/gqa_cache_sampler_pipeline.webp` | Merged Part 1 + Part 2, executed (cells 1–4), visually verified, 0 pronouns | Committed (ready to push) |
-| Companion Notes | `notes/*.html` (14 files) | — | Module 1 (1.1–1.7), Module 2 (2.1–2.6), Transformer Flow Diagram (12 of 14 now lab-verified!) | Committed & pushed (`889f32a`) |
-| Website Manifest & README | `labs/labs_manifest.json`, `README.md` | — | All 8 labs + bidirectional `note_to_labs` index (12 mapped notes) & 61 README links verified | Committed (ready to push) |
-| Repo Hygiene | `.gitignore`, `ai-editor-notes/EDIT_LOG.md` | — | Tracks handoff log, ignores local Python/Jupyter clutter | Committed (ready to push) |
+| Lab 8 | `labs/Lab8_Inference_Engine_GQA_Sampler.ipynb` | `lab8/gqa_cache_sampler_pipeline.webp` | Merged Part 1 + Part 2, executed (cells 1–4), visually verified, 0 pronouns | Committed & pushed (`845e8b2`) |
+| Capstone 1 | `labs/minillama_id_baseline.ipynb` | `minillama_id/baseline_vs_moe_training.png` | 6,000-step Colab GPU run preserved (`val_ce = 1.605`); standardized header + sequential counts (`1–14`), 0 pronouns | Edited locally (ready to commit) |
+| Capstone 2 | `labs/minillama_id_moe.ipynb` | `minillama_id/baseline_vs_moe_training.png`, `minillama_id/moe_router_xray_heatmap.png` | 6,000-step Colab GPU run preserved (`val_ce = 1.601`, `val_bal = 1.010`); fixed `pad_id` bug in `evaluate_validation_loss`, added AI-generated Section 4 plots + heatmap, sequential counts (`1–17`), 0 pronouns | Edited locally (ready to commit) |
+| Companion Notes | `notes/*.html` (17 files) | — | Modules 1–3 (`1-1..1-7`, `2-1..2-6`, `3-1..3-3`, `transformer-flow-dimensions.html`) styled to warm blog palette (`#faf6f0`, `#4f6d52`) with `.note-nav`, `.ai-disclaimer`, and verified `.related-labs` links | Edited locally (ready to commit) |
+| Website Manifest & README | `labs/labs_manifest.json`, `README.md` | — | 8 labs + 2 MiniLlama-ID capstones (schema `1.1`), side-by-side Dense vs. MoE comparison table, embedded visual previews, bidirectional `note_to_labs` index | Edited locally (ready to commit) |
+| Repo Hygiene | `.gitignore`, `ai-editor-notes/EDIT_LOG.md` | — | Tracks handoff log, ignores local Python/Jupyter clutter | Edited locally (ready to commit) |
 
 ---
 
@@ -135,6 +137,21 @@ Before editing any lab in this repository:
     - **Lab 7 (`labs/Lab7_KV_Cache_INT4_Quantizer.ipynb`):** `kv_cache_attention_step` (`is None` cleanup; matched full SDPA to `2.38e-07`) + `quantize_int4_group`/`dequantize_int4_group` (`RMSE 0.430 → 0.231`). Rendered `labs/assets/lab7/kv_cache_int4_pipeline.webp` + 2 plots ($O(T)$ vs. $O(T^2)$ decode MACs + parity; Note 2.5 4-weight INT4 example + outlier error histogram).
     - **Lab 8 (`labs/Lab8_Inference_Engine_GQA_Sampler.ipynb`):** Merged `Lab7_Part_1` (`StaticKVCache`, `gqa_cached_attention` with prefill/decode/chunked prefill) + `Lab7_Part_2` (`sample_next_token`, fixed `if temperature == 0.0:` greedy check + out-of-place `.scatter`). Rendered `labs/assets/lab8/gqa_cache_sampler_pipeline.webp` + 2 plots (GQA VRAM savings + 3-mode causal masks; Temperature scaling + Top-$p=0.80$ right-shift nucleus walkthrough).
     - Synced `labs/labs_manifest.json` (8 labs, 12 mapped companion notes) and `README.md` (61 links verified); verified `0` first/second-person pronouns across all 8 notebooks.
+
+### 2026-12-22 — Session 4 (MiniLlama-ID Capstones Polish, MoE Diagnostics & Blog-Styled Notes Audit)
+
+11. **Audited Restyled Notes & Polished MiniLlama-ID Baseline + MoE Capstones (`d2b741c` follow-up)**
+    - **Restyled Notes (`notes/*.html`):** Audited all 14 blog-themed HTML notes (`#faf6f0` parchment / `#4f6d52` sage); verified 0 broken local links and exact `.related-labs` GitHub + Colab URLs across all 12 mapped notes.
+    - **Visual Diagnostics (`labs/assets/minillama_id/`):** Rendered and visually QA'd two multi-panel Matplotlib figures directly from the logged 6,000-step Colab GPU metrics (preserving real Colab outputs without re-training):
+      1. `baseline_vs_moe_training.png`: Dense Baseline (`749K`, `1.605`) vs. Iso-FLOPs 4-Expert Top-2 MoE (`1.29M` total / `751K` active, `1.601`) loss curves with WSD cooldown zoom inset + per-layer Switch imbalance recovery (`9,562.8x -> 1.24x`) and `val_bal` convergence (`1.184 -> 1.010`) inset.
+      2. `moe_router_xray_heatmap.png`: 4-layer validation-batch Router X-Ray specialization heatmap (6 token categories × 4 experts) with amber outlines marking sharp emergent specialization (`>= 79.5%`).
+    - **Notebook Polish (`minillama_id_baseline.ipynb`, `minillama_id_moe.ipynb`):**
+      - Fixed global variable capture bug in `minillama_id_moe.ipynb` Cell 13 (`evaluate_validation_loss`): `pad_id=dataset.pad_id` → `pad_id=pad_id`.
+      - Kept shared parameter-free `self.norm = RMSNorm(eps)` untouched per user preference.
+      - Added standardized 4-bullet metadata headers (`- **Stack:**` / `- **Verifies:**` / `- **Concepts covered:**` / `- **Verified:**`) across all 10 notebooks (`Lab1`–`Lab8` + both MiniLlama capstones) and updated `LAB_STYLE_GUIDE.md` so metadata renders on crisp separate lines instead of collapsing into a single paragraph; renumbered MiniLlama execution counts sequentially (`1..14` baseline, `1..17` MoE) while leaving all original Colab outputs untouched.
+      - Appended clearly labeled AI-generated Section 4 (`📊 AI-Assisted — Training Diagnostics & Router X-Ray Visualizations`) to `minillama_id_moe.ipynb` with runnable Matplotlib cells and embedded `image/png` outputs.
+    - **Repo & Website Index:** Upgraded `labs/labs_manifest.json` (schema `1.1`) with `"capstones"` entries + extracted `MiniLlama` / `TopKMoE` previews, and added the **Capstone Projects: MiniLlama-ID** section (comparison table, figures, cards, `<details>` previews) to `README.md`.
+    - **Module 3 Companion Notes (`notes/3-1..3-3`):** Renamed `3_1_hybrid_rag.html`, `3_2_tool_calling_mcp_guardrails.html`, and `3_3_evals_and_llm_as_a_judge.html` to hyphenated filenames (`3-1-hybrid-rag.html`, `3-2-tool-calling-mcp-guardrails.html`, `3-3-evals-and-llm-as-a-judge.html`), restyled all three to match the personal blog palette (`#faf6f0` / `#4f6d52` + Google Fonts + `— Concept Notes` title + `.note-nav` + `.ai-disclaimer`) while preserving `.callout.warn`, `.callout.danger`, `.badge`, `.badge-red`, and `.table-wrap`, and added the **Module 3: Retrieval, Agents & Evaluation** table to `README.md`.
 
 ---
 
